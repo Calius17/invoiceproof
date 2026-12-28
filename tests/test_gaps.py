@@ -756,6 +756,57 @@ def test_impossible_date_validation_error_persists_after_crosscheck(
     validate_and_crosscheck_source_file(db_session, sf2, today=date(2026, 12, 28))
     db_session.commit()
 
+    # Unrelated spreadsheet sf2 must not mark rec1 as UNMATCHED_RECORD
+    codes_after_unrelated = {
+        i.code
+        for i in db_session.scalars(
+            select(ValidationIssue).where(ValidationIssue.record_id == rec1.id)
+        ).all()
+    }
+    assert "IMPOSSIBLE_DATE" in codes_after_unrelated
+    assert "MISSING_REQUIRED_FIELD" in codes_after_unrelated
+    assert "UNMATCHED_RECORD" not in codes_after_unrelated
+
+    # Process a matching spreadsheet with a total discrepancy to trigger relational issue sync on rec1
+    sf3 = SourceFile(
+        id=uuid.uuid4(),
+        original_filename="acme_register.xlsx",
+        stored_path="acme_register.xlsx",
+        mime_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        file_ext="xlsx",
+        source_kind="spreadsheet",
+        sha256="3" * 64,
+        size_bytes=100,
+        status="validating",
+    )
+    rec3 = Record(
+        id=uuid.uuid4(),
+        source_file_id=sf3.id,
+        segment_index=0,
+        source_kind="spreadsheet",
+        document_type="invoice",
+        extraction_status="extracted",
+        invoice_number="INV-BAD-DATE",
+        norm_invoice_number="INVBADDATE",
+        invoice_date=date(2026, 11, 1),
+        invoice_date_raw="2026-11-01",
+        supplier_name="Acme Corp",
+        norm_supplier_name="acme",
+        customer_name="Buyer Inc",
+        currency="USD",
+        subtotal=Decimal("100.00"),
+        tax=Decimal("20.00"),
+        total=Decimal("120.00"),
+        raw_text="Acme Corp INV-BAD-DATE 2026-11-01 Buyer Inc USD 100.00 20.00 120.00",
+    )
+    rec1.norm_invoice_number = "INVBADDATE"
+    rec1.norm_supplier_name = "acme"
+    db_session.add_all([sf3, rec3])
+    db_session.commit()
+
+    validate_and_crosscheck_source_file(db_session, sf3, today=date(2026, 12, 28))
+    db_session.commit()
+
     db_codes = {
         i.code
         for i in db_session.scalars(
@@ -764,7 +815,8 @@ def test_impossible_date_validation_error_persists_after_crosscheck(
     }
     assert "IMPOSSIBLE_DATE" in db_codes
     assert "MISSING_REQUIRED_FIELD" in db_codes
-    assert "UNMATCHED_RECORD" in db_codes
+    assert "CROSSCHECK_MISMATCH" in db_codes
+    assert "UNMATCHED_RECORD" not in db_codes
     assert {i.code for i in rec1.validation_issues} == db_codes
 
 

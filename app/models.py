@@ -149,7 +149,9 @@ class Record(Base):
     __tablename__ = "records"
     __table_args__ = (
         UniqueConstraint("source_file_id", "segment_index", name="uq_records_file_segment"),
+        Index("ix_records_norm_inv_num", "norm_invoice_number"),
         Index("ix_records_supplier_date_total", "norm_supplier_name", "invoice_date", "total"),
+        Index("ix_records_date_total", "invoice_date", "total"),
         Index("ix_records_filters", "needs_review", "document_type", "source_kind", "invoice_date"),
         Index("ix_records_total", "total"),
     )
@@ -245,6 +247,7 @@ class ValidationIssue(Base):
     __table_args__ = (
         Index("ix_validation_issues_record", "record_id"),
         Index("ix_validation_issues_code", "code"),
+        Index("ix_validation_issues_related_record", "related_record_id"),
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
