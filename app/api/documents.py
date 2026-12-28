@@ -1,0 +1,361 @@
+"""Authenticated document upload, status, and extraction result endpoints."""
+
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.api.deps import EnqueueFn, get_enqueue_fn, require_api_key
+from app.config import Settings, get_settings
+from app.db import get_db
+from app.models import ProcessingJob, Record, SourceFile
+from app.parsing.sniff import UploadValidationError, save_validated_pdf_upload
+from app.schemas import (
+    DocumentListResponse,
+    DocumentResultResponse,
+    DocumentStatusResponse,
+    DocumentUploadItem,
+    DocumentUploadResponse,
+    JobSummaryResponse,
+    LineItemResponse,
+    RecordResponse,
+    format_money,
+    format_quantity,
+)
+
+router = APIRouter(
+    prefix="/documents",
+    tags=["documents"],
+    dependencies=[Depends(require_api_key)],
+)
+
+
+def _to_status_response(source_file: SourceFile) -> DocumentStatusResponse:
+    jobs = [
+        JobSummaryResponse(
+            id=job.id,
+            rq_job_id=job.rq_job_id,
+            attempt=job.attempt,
+            trigger=job.trigger,
+            state=job.state,
+            stage=job.stage,
+            metrics=job.metrics_json or {},
+            error_message=job.error_message,
+            started_at=job.started_at,
+            finished_at=job.finished_at,
+            created_at=job.created_at,
+        )
+        for job in source_file.jobs
+    ]
+    return DocumentStatusResponse(
+        id=source_file.id,
+        original_filename=source_file.original_filename,
+        source_kind=source_file.source_kind,
+        file_ext=source_file.file_ext,
+        size_bytes=source_file.size_bytes,
+        status=source_file.status,
+        total_units=source_file.total_units,
+        processed_units=source_file.processed_units,
+        record_count=len(source_file.records),
+        error_code=source_file.error_code,
+        error_message=source_file.error_message,
+        jobs=jobs,
+        created_at=source_file.created_at,
+        updated_at=source_file.updated_at,
+    )
+
+
+def _to_record_response(record: Record, original_filename: str) -> RecordResponse:
+    return RecordResponse(
+        id=record.id,
+        source_file_id=record.source_file_id,
+        original_filename=original_filename,
+        segment_index=record.segment_index,
+        source_kind=record.source_kind,
+        page_start=record.page_start,
+        page_end=record.page_end,
+        document_type=record.document_type,
+        extraction_mode=record.extraction_mode,
+        extraction_status=record.extraction_status,
+        validation_status=record.validation_status,
+        needs_review=record.needs_review,
+        invoice_number=record.invoice_number,
+        invoice_date=record.invoice_date,
+        invoice_date_raw=record.invoice_date_raw,
+        supplier_name=record.supplier_name,
+        customer_name=record.customer_name,
+        currency=record.currency,
+        subtotal=format_money(record.subtotal),
+        tax=format_money(record.tax),
+        discount=format_money(record.discount),
+        shipping=format_money(record.shipping),
+        total=format_money(record.total),
+        line_items=[
+            LineItemResponse(
+                line_index=item.line_index,
+                description=item.description,
+                quantity=format_quantity(item.quantity),
+                unit_price=format_money(item.unit_price),
+                amount=format_money(item.amount),
+            )
+            for item in record.line_items
+        ],
+        uncertain_fields=list(record.uncertain_fields or []),
+        evidence=dict(record.evidence_json or {}),
+        raw_text=record.raw_text,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+    )
+
+
+@router.post("", response_model=DocumentUploadResponse, status_code=status.HTTP_202_ACCEPTED)
+async def upload_documents(
+    file: UploadFile | None = File(default=None),
+    files: list[UploadFile] | None = File(default=None),
+    force: bool = Query(default=False, description="Bypass SHA-256 deduplication."),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    enqueue_fn: EnqueueFn = Depends(get_enqueue_fn),
+) -> DocumentUploadResponse:
+    """Accept one or more digital PDF uploads and enqueue background extraction jobs."""
+    uploads: list[UploadFile] = []
+    if file is not None:
+        uploads.append(file)
+    if files:
+        uploads.extend(files)
+    if not uploads:
+        raise UploadValidationError(
+            code="MISSING_FILE",
+            message="Provide at least one digital PDF in multipart form field 'file' or 'files'.",
+            status_code=400,
+        )
+
+    items: list[DocumentUploadItem] = []
+
+    for upload in uploads:
+        saved = await save_validated_pdf_upload(
+            upload,
+            upload_dir=settings.upload_path,
+            max_upload_bytes=settings.max_upload_bytes,
+        )
+
+        if not force:
+            existing = db.scalar(
+                select(SourceFile)
+                .where(
+                    SourceFile.sha256 == saved.sha256,
+                    SourceFile.status.in_(["queued", "parsing", "extracting", "completed"]),
+                )
+                .order_by(SourceFile.created_at.desc())
+                .limit(1)
+            )
+            if existing is not None:
+                saved.stored_path.unlink(missing_ok=True)
+                latest_job = db.scalar(
+                    select(ProcessingJob)
+                    .where(ProcessingJob.source_file_id == existing.id)
+                    .order_by(ProcessingJob.created_at.desc())
+                    .limit(1)
+                )
+                items.append(
+                    DocumentUploadItem(
+                        id=existing.id,
+                        original_filename=existing.original_filename,
+                        source_kind=existing.source_kind,
+                        status=existing.status,
+                        job_id=latest_job.id if latest_job else None,
+                        deduplicated=True,
+                    )
+                )
+                continue
+
+        source_file = SourceFile(
+            id=saved.file_id,
+            original_filename=saved.original_filename,
+            stored_path=str(saved.stored_path),
+            mime_type=saved.mime_type,
+            file_ext=saved.file_ext,
+            source_kind=saved.source_kind,
+            sha256=saved.sha256,
+            size_bytes=saved.size_bytes,
+            status="queued",
+        )
+        job = ProcessingJob(
+            id=uuid.uuid4(),
+            source_file_id=source_file.id,
+            attempt=1,
+            trigger="upload",
+            state="queued",
+            stage="queued",
+        )
+        db.add(source_file)
+        db.add(job)
+        db.commit()
+
+        try:
+            rq_job_id = enqueue_fn(source_file.id, job.id, settings)
+        except Exception as exc:
+            source_file.status = "failed"
+            source_file.error_code = "QUEUE_UNAVAILABLE"
+            source_file.error_message = f"Failed to enqueue background job: {exc}"
+            job.state = "failed"
+            job.error_message = str(exc)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "code": "QUEUE_UNAVAILABLE",
+                    "message": "Background job queue is temporarily unavailable.",
+                },
+            ) from exc
+
+        job.rq_job_id = rq_job_id
+        db.commit()
+
+        items.append(
+            DocumentUploadItem(
+                id=source_file.id,
+                original_filename=source_file.original_filename,
+                source_kind=source_file.source_kind,
+                status=source_file.status,
+                job_id=job.id,
+                deduplicated=False,
+            )
+        )
+
+    primary = items[0]
+    return DocumentUploadResponse(
+        id=primary.id,
+        original_filename=primary.original_filename,
+        source_kind=primary.source_kind,
+        status=primary.status,
+        job_id=primary.job_id,
+        deduplicated=primary.deduplicated,
+        documents=items,
+    )
+
+
+@router.get("", response_model=DocumentListResponse)
+def list_documents(
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> DocumentListResponse:
+    """List uploaded documents and their processing status."""
+    count_stmt = select(func.count()).select_from(SourceFile)
+    stmt = (
+        select(SourceFile)
+        .options(selectinload(SourceFile.jobs), selectinload(SourceFile.records))
+        .order_by(SourceFile.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if status_filter:
+        count_stmt = count_stmt.where(SourceFile.status == status_filter)
+        stmt = stmt.where(SourceFile.status == status_filter)
+
+    total = db.scalar(count_stmt) or 0
+    rows = db.scalars(stmt).all()
+    return DocumentListResponse(
+        total=total,
+        items=[_to_status_response(row) for row in rows],
+    )
+
+
+@router.get("/{document_id}", response_model=DocumentStatusResponse)
+def get_document_status(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> DocumentStatusResponse:
+    """Get processing status, page progress, and job history for a document."""
+    source_file = db.scalar(
+        select(SourceFile)
+        .where(SourceFile.id == document_id)
+        .options(selectinload(SourceFile.jobs), selectinload(SourceFile.records))
+    )
+    if source_file is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "NOT_FOUND",
+                "message": f"Document '{document_id}' was not found.",
+            },
+        )
+    return _to_status_response(source_file)
+
+
+@router.get("/{document_id}/result", response_model=DocumentResultResponse)
+def get_document_result(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> DocumentResultResponse:
+    """Get extracted structured JSON result(s) for a processed document."""
+    source_file = db.scalar(
+        select(SourceFile)
+        .where(SourceFile.id == document_id)
+        .options(selectinload(SourceFile.records).selectinload(Record.line_items))
+    )
+    if source_file is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "NOT_FOUND",
+                "message": f"Document '{document_id}' was not found.",
+            },
+        )
+
+    records = [
+        _to_record_response(record, source_file.original_filename)
+        for record in source_file.records
+    ]
+    return DocumentResultResponse(
+        document_id=source_file.id,
+        original_filename=source_file.original_filename,
+        status=source_file.status,
+        error_code=source_file.error_code,
+        error_message=source_file.error_message,
+        record_count=len(records),
+        result=records[0] if records else None,
+        records=records,
+    )
+
+
+@router.get("/{document_id}/download")
+def download_document(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    """Download the raw uploaded PDF safely with attachment and nosniff headers."""
+    source_file = db.get(SourceFile, document_id)
+    if source_file is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "NOT_FOUND",
+                "message": f"Document '{document_id}' was not found.",
+            },
+        )
+    file_path = Path(source_file.stored_path)
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "FILE_MISSING",
+                "message": "Stored document file is no longer available on disk.",
+            },
+        )
+    return FileResponse(
+        path=file_path,
+        media_type=source_file.mime_type,
+        filename=source_file.original_filename,
+        headers={
+            "Content-Disposition": f'attachment; filename="{source_file.original_filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

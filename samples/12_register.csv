@@ -1,0 +1,3 @@
+Invoice No,Date,Supplier,Customer,Subtotal,Tax,Total,Currency
+MMT-2040,2026-11-07,Meghna Medical Traders,Demo Care Services Ltd,23370.00,3505.50,26925.50,BDT
+POS-1017,2026-11-15,Padma Office Supplies Ltd,Demo Care Services Ltd,14750.00,2212.50,16962.50,BDT
