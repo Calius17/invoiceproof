@@ -12,9 +12,10 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.deps import get_enqueue_fn
+from app.api.deps import get_enqueue_fn, get_genai_client
 from app.config import Settings, get_settings
 from app.db import Base, get_db
+from app.extraction.client import FakeGenAIClient
 from app.main import create_app
 
 TEST_API_KEY = "test-secret-api-key"
@@ -65,10 +66,16 @@ def enqueued_jobs() -> list[tuple[uuid.UUID, uuid.UUID]]:
 
 
 @pytest.fixture()
+def fake_genai_client() -> FakeGenAIClient:
+    return FakeGenAIClient()
+
+
+@pytest.fixture()
 def api_client(
     db_session: Session,
     test_settings: Settings,
     enqueued_jobs: list[tuple[uuid.UUID, uuid.UUID]],
+    fake_genai_client: FakeGenAIClient,
 ) -> Generator[TestClient, None, None]:
     app = create_app()
 
@@ -78,13 +85,21 @@ def api_client(
     def override_settings() -> Settings:
         return test_settings
 
-    def fake_enqueue(source_file_id: uuid.UUID, job_id: uuid.UUID, _settings: Settings) -> str:
+    def fake_enqueue(
+        source_file_id: uuid.UUID,
+        job_id: uuid.UUID,
+        _settings: Settings,
+        *,
+        mode: str = "failed_only",
+        overwrite_manual: bool = False,
+    ) -> str:
         enqueued_jobs.append((source_file_id, job_id))
         return f"fake-rq-{job_id}"
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_settings] = override_settings
     app.dependency_overrides[get_enqueue_fn] = lambda: fake_enqueue
+    app.dependency_overrides[get_genai_client] = lambda: fake_genai_client
 
     with TestClient(app) as client:
         yield client

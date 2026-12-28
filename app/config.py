@@ -33,6 +33,8 @@ class Settings(BaseSettings):
         default="gemini-embedding-001",
         alias="GEMINI_EMBEDDING_MODEL",
     )
+    embedding_dimensions: int = Field(default=768, ge=1, le=3072, alias="EMBEDDING_DIMENSIONS")
+    embedding_batch_size: int = Field(default=50, ge=1, le=100, alias="EMBEDDING_BATCH_SIZE")
     gemini_timeout_seconds: int = Field(default=60, ge=1, alias="GEMINI_TIMEOUT_SECONDS")
     gemini_max_retries: int = Field(default=4, ge=0, alias="GEMINI_MAX_RETRIES")
     gemini_request_delay_seconds: float = Field(

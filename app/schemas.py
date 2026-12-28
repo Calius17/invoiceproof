@@ -210,6 +210,8 @@ class DocumentStatusResponse(BaseModel):
 
 class DocumentListResponse(BaseModel):
     total: int
+    limit: int = 25
+    offset: int = 0
     items: list[DocumentStatusResponse]
 
 
@@ -242,6 +244,13 @@ class CrossCheckResponse(BaseModel):
     diff: dict[str, Any] = Field(default_factory=dict)
 
 
+class RecordRevisionResponse(BaseModel):
+    id: int
+    changed_fields: dict[str, Any] = Field(default_factory=dict)
+    note: str | None = None
+    created_at: datetime
+
+
 class RecordResponse(BaseModel):
     id: uuid.UUID
     source_file_id: uuid.UUID
@@ -257,6 +266,7 @@ class RecordResponse(BaseModel):
     extraction_status: str
     validation_status: str
     needs_review: bool
+    is_manually_corrected: bool = False
     invoice_number: str | None = None
     invoice_date: date | None = None
     invoice_date_raw: str | None = None
@@ -273,9 +283,92 @@ class RecordResponse(BaseModel):
     evidence: dict[str, str] = Field(default_factory=dict)
     validation_issues: list[ValidationIssueResponse] = Field(default_factory=list)
     cross_checks: list[CrossCheckResponse] = Field(default_factory=list)
+    revisions: list[RecordRevisionResponse] = Field(default_factory=list)
+    events: list[ProcessingEventResponse] = Field(default_factory=list)
     raw_text: str
     created_at: datetime
     updated_at: datetime
+
+
+class RecordListResponse(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[RecordResponse]
+
+
+class LineItemPatchInput(BaseModel):
+    description: str | None = None
+    quantity: str | None = None
+    unit_price: str | None = None
+    amount: str | None = None
+
+
+class RecordPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_type: Literal["invoice", "receipt"] | None = None
+    invoice_number: str | None = None
+    invoice_date: date | None = None
+    invoice_date_raw: str | None = None
+    supplier_name: str | None = None
+    customer_name: str | None = None
+    currency: str | None = None
+    subtotal: str | None = None
+    tax: str | None = None
+    discount: str | None = None
+    shipping: str | None = None
+    total: str | None = None
+    line_items: list[LineItemPatchInput] | None = None
+    note: str | None = None
+
+
+class ReprocessRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["failed_only", "full"] = "failed_only"
+    overwrite_manual: bool = False
+
+
+class ReprocessResponse(BaseModel):
+    document_id: uuid.UUID
+    job_id: uuid.UUID
+    attempt: int
+    status: str
+    mode: Literal["failed_only", "full"]
+    overwrite_manual: bool
+
+
+class SearchHitResponse(BaseModel):
+    record_id: uuid.UUID
+    source_file_id: uuid.UUID
+    original_filename: str
+    score: float
+    keyword_score: float | None = None
+    semantic_score: float | None = None
+    document_type: str
+    source_kind: str
+    extraction_status: str
+    validation_status: str
+    needs_review: bool
+    is_manually_corrected: bool = False
+    invoice_number: str | None = None
+    invoice_date: date | None = None
+    supplier_name: str | None = None
+    customer_name: str | None = None
+    currency: str | None = None
+    total: str | None = None
+    snippet: str
+
+
+class SearchResponse(BaseModel):
+    query: str
+    mode: Literal["hybrid", "keyword", "semantic"]
+    effective_mode: Literal["hybrid", "keyword", "semantic"]
+    total: int
+    limit: int
+    offset: int
+    items: list[SearchHitResponse]
 
 
 class DocumentResultResponse(BaseModel):

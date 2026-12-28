@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import math
 import random
 import re
 import time
@@ -40,6 +42,16 @@ class GenAIClient(Protocol):
         images: list[tuple[bytes, str]] | None = None,
     ) -> LLMExtractionResult:
         """Send prompt (and optional page images) and return a validated structured payload."""
+        ...
+
+    def embed_texts(
+        self,
+        texts: list[str],
+        *,
+        task_type: str = "RETRIEVAL_DOCUMENT",
+        output_dimensionality: int = 768,
+    ) -> list[list[float]]:
+        """Return L2-normalized embedding vectors for each input text."""
         ...
 
 
@@ -186,6 +198,76 @@ class GoogleGenAIClient:
         ) from last_exc
 
     @staticmethod
+    def _normalize_vector(values: list[float]) -> list[float]:
+        norm = math.sqrt(sum(v * v for v in values))
+        if norm <= 0.0:
+            return [0.0 for _ in values]
+        return [float(v / norm) for v in values]
+
+    def embed_texts(
+        self,
+        texts: list[str],
+        *,
+        task_type: str = "RETRIEVAL_DOCUMENT",
+        output_dimensionality: int = 768,
+    ) -> list[list[float]]:
+        """Generate 768-dim L2-normalized embeddings via Gemini with pacing and retries."""
+        if not texts:
+            return []
+        client = self._get_client()
+        max_retries = self._settings.gemini_max_retries
+        model_name = self._settings.gemini_embedding_model
+        last_exc: Exception | None = None
+
+        for attempt in range(max_retries + 1):
+            self._wait_for_pacing()
+            self._last_request_at = self._monotonic()
+            try:
+                response = client.models.embed_content(
+                    model=model_name,
+                    contents=texts,
+                    config=types.EmbedContentConfig(
+                        task_type=task_type,
+                        output_dimensionality=output_dimensionality,
+                    ),
+                )
+                embeddings = getattr(response, "embeddings", None) or []
+                if len(embeddings) != len(texts):
+                    raise ExtractionClientError(
+                        f"Expected {len(texts)} embeddings from Gemini, got {len(embeddings)}."
+                    )
+                vectors: list[list[float]] = []
+                for emb in embeddings:
+                    vals = list(getattr(emb, "values", None) or [])
+                    if len(vals) != output_dimensionality:
+                        raise ExtractionClientError(
+                            f"Expected {output_dimensionality}-dim embedding, got {len(vals)}."
+                        )
+                    vectors.append(self._normalize_vector(vals))
+                return vectors
+            except ExtractionClientError:
+                raise
+            except Exception as exc:
+                last_exc = exc
+                if not _is_retryable_error(exc):
+                    raise ExtractionClientError(f"Gemini embedding request failed: {exc}") from exc
+                if attempt >= max_retries:
+                    break
+                wait_s = self._compute_backoff(attempt + 1, exc)
+                logger.warning(
+                    "Transient Gemini embedding error on attempt %s/%s (%s); backing off %.2fs",
+                    attempt + 1,
+                    max_retries + 1,
+                    exc,
+                    wait_s,
+                )
+                self._sleep(wait_s)
+
+        raise TransientExtractionError(
+            f"Gemini embedding request failed after {max_retries + 1} attempts: {last_exc}"
+        ) from last_exc
+
+    @staticmethod
     def _parse_response(response: Any) -> LLMExtractionResult:
         parsed = getattr(response, "parsed", None)
         if isinstance(parsed, LLMExtractionResult):
@@ -208,6 +290,39 @@ class FakeGenAIClient:
         self._response = response
         self.calls: list[str] = []
         self.vision_calls: list[int] = []
+        self.embed_calls: list[tuple[list[str], str, int]] = []
+
+    def embed_texts(
+        self,
+        texts: list[str],
+        *,
+        task_type: str = "RETRIEVAL_DOCUMENT",
+        output_dimensionality: int = 768,
+    ) -> list[list[float]]:
+        """Deterministic offline feature-hashing embeddings (zero network calls)."""
+        self.embed_calls.append((list(texts), task_type, output_dimensionality))
+        vectors: list[list[float]] = []
+        for text in texts:
+            vec = [0.0] * output_dimensionality
+            tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+            features: list[tuple[str, float]] = []
+            for tok in tokens:
+                features.append((f"w:{tok}", 2.0))
+                if len(tok) >= 4:
+                    features.append((f"p:{tok[:4]}", 1.0))
+                    for i in range(len(tok) - 2):
+                        features.append((f"g:{tok[i:i+3]}", 0.5))
+            for feat, weight in features:
+                digest = hashlib.blake2b(feat.encode("utf-8"), digest_size=8).digest()
+                raw_int = int.from_bytes(digest, "big")
+                idx = raw_int % output_dimensionality
+                sign = 1.0 if ((raw_int >> 16) & 1) == 0 else -1.0
+                vec[idx] += sign * weight
+            norm = math.sqrt(sum(v * v for v in vec))
+            if norm > 0.0:
+                vec = [v / norm for v in vec]
+            vectors.append(vec)
+        return vectors
 
     def extract_invoice(
         self,

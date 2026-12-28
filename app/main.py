@@ -5,11 +5,14 @@ from __future__ import annotations
 import logging
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.documents import router as documents_router
 from app.api.health import router as health_router
+from app.api.records import router as records_router
+from app.api.search import router as search_router
 from app.config import get_settings
 from app.parsing.sniff import UploadValidationError
 
@@ -42,6 +45,26 @@ def create_app() -> FastAPI:
             content={"error": {"code": exc.code, "message": exc.message}},
         )
 
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        _request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        errors = exc.errors()
+        first = errors[0] if errors else {}
+        loc = ".".join(str(part) for part in first.get("loc", ()))
+        msg = first.get("msg", "Invalid request parameters.")
+        summary = f"{loc}: {msg}" if loc else msg
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": summary,
+                }
+            },
+        )
+
     @app.exception_handler(HTTPException)
     async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
         if isinstance(exc.detail, dict) and "code" in exc.detail and "message" in exc.detail:
@@ -54,9 +77,13 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(health_router, prefix="/api/v1", include_in_schema=False)
 
-    # Authenticated document endpoints (/documents and /api/v1/documents)
+    # Authenticated document, record, and search endpoints (root and /api/v1)
     app.include_router(documents_router)
     app.include_router(documents_router, prefix="/api/v1", include_in_schema=False)
+    app.include_router(records_router)
+    app.include_router(records_router, prefix="/api/v1", include_in_schema=False)
+    app.include_router(search_router)
+    app.include_router(search_router, prefix="/api/v1", include_in_schema=False)
 
     return app
 

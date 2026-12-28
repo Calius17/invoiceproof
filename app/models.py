@@ -30,7 +30,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
 JSONType = JSON().with_variant(JSONB(), "postgresql")
-EmbeddingType = Vector(768).with_variant(JSON(), "sqlite")
+EmbeddingType = Vector(768).with_variant(JSON(none_as_null=True), "sqlite")
 BigIntPK = BigInteger().with_variant(Integer(), "sqlite")
 
 

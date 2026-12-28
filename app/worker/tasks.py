@@ -51,6 +51,7 @@ from app.parsing.spreadsheet import (
     extract_spreadsheet,
 )
 from app.schemas import ExtractedDocument
+from app.search.embeddings import embed_source_file_records
 from app.validation.rules import get_missing_required_fields
 from app.validation.service import log_processing_event, validate_and_crosscheck_source_file
 from app.validation.types import ValidationFinding
@@ -254,6 +255,71 @@ def _render_pages_for_vision(
     return images
 
 
+def _should_skip_existing_record(
+    existing_rec: Record | None,
+    *,
+    mode: str,
+    overwrite_manual: bool,
+) -> bool:
+    if existing_rec is None:
+        return False
+    if mode == "failed_only" and existing_rec.extraction_status == "extracted":
+        return True
+    if mode == "full" and existing_rec.is_manually_corrected and not overwrite_manual:
+        return True
+    return False
+
+
+def _run_embedding_stage(
+    session: Session,
+    source_file: SourceFile,
+    job: ProcessingJob,
+    client: GenAIClient,
+    settings: Settings,
+) -> tuple[int, int]:
+    """Generate 768-dim embeddings for extracted records of source_file."""
+    job.stage = "embed"
+    session.commit()
+    embed_start = time.monotonic()
+    try:
+        embedded = embed_source_file_records(session, source_file.id, client, settings)
+        embed_ms = int((time.monotonic() - embed_start) * 1000)
+        log_processing_event(
+            session,
+            source_file_id=source_file.id,
+            job_id=job.id,
+            event_type="embeddings_created",
+            level="info",
+            stage="embed",
+            message=(
+                f"Generated {settings.embedding_dimensions}-dim embeddings for "
+                f"{embedded} record(s) in {embed_ms}ms."
+            ),
+            details={
+                "embedded_records": embedded,
+                "dimensions": settings.embedding_dimensions,
+                "embed_ms": embed_ms,
+            },
+        )
+        session.commit()
+        return embedded, embed_ms
+    except Exception as exc:
+        embed_ms = int((time.monotonic() - embed_start) * 1000)
+        logger.warning("Embedding generation failed for %s: %s", source_file.id, exc)
+        log_processing_event(
+            session,
+            source_file_id=source_file.id,
+            job_id=job.id,
+            event_type="embeddings_failed",
+            level="warning",
+            stage="embed",
+            message=f"Embedding generation failed: {exc}",
+            details={"embed_ms": embed_ms},
+        )
+        session.commit()
+        return 0, embed_ms
+
+
 def process_document(
     source_file_id: uuid.UUID,
     job_id: uuid.UUID,
@@ -262,6 +328,8 @@ def process_document(
     settings: Settings,
     genai_client: GenAIClient | None = None,
     today: date | None = None,
+    mode: str = "failed_only",
+    overwrite_manual: bool = False,
 ) -> SourceFile:
     """Execute parse -> split -> extract (with capped vision fallback) -> validate -> cross-check."""
     started = time.monotonic()
@@ -392,7 +460,9 @@ def process_document(
                     Record.segment_index == seg_idx,
                 )
             )
-            if existing_rec is not None and existing_rec.extraction_status == "extracted":
+            if _should_skip_existing_record(
+                existing_rec, mode=mode, overwrite_manual=overwrite_manual
+            ):
                 succeeded_segments += 1
                 continue
 
@@ -497,6 +567,9 @@ def process_document(
             today=today,
         )
         validate_ms = int((time.monotonic() - validate_start) * 1000)
+        embedded_records, embed_ms = _run_embedding_stage(
+            session, source_file, job, client, settings
+        )
         total_ms = int((time.monotonic() - started) * 1000)
 
         source_file.status = "partial_failed" if failed_segments > 0 else "completed"
@@ -507,9 +580,11 @@ def process_document(
             "records": succeeded_segments,
             "failed_segments": failed_segments,
             "llm_calls": llm_calls,
+            "embedded_records": embedded_records,
             "parse_ms": parse_ms,
             "extract_ms": extract_ms,
             "validate_ms": validate_ms,
+            "embed_ms": embed_ms,
             "total_ms": total_ms,
             **val_metrics,
         }
@@ -732,7 +807,9 @@ def process_document(
                 Record.segment_index == seg.segment_index,
             )
         )
-        if existing_rec is not None and existing_rec.extraction_status == "extracted":
+        if _should_skip_existing_record(
+            existing_rec, mode=mode, overwrite_manual=overwrite_manual
+        ):
             succeeded_segments += 1
             continue
 
@@ -1038,6 +1115,9 @@ def process_document(
         today=today,
     )
     validate_ms = int((time.monotonic() - validate_start) * 1000)
+    embedded_records, embed_ms = _run_embedding_stage(
+        session, source_file, job, client, settings
+    )
     total_ms = int((time.monotonic() - started) * 1000)
 
     source_file.status = "partial_failed" if failed_segments > 0 else "completed"
@@ -1053,9 +1133,11 @@ def process_document(
         "segments": len(segments),
         "failed_segments": failed_segments,
         "llm_calls": llm_calls,
+        "embedded_records": embedded_records,
         "parse_ms": parse_ms,
         "extract_ms": extract_ms,
         "validate_ms": validate_ms,
+        "embed_ms": embed_ms,
         "total_ms": total_ms,
         **val_metrics,
     }
@@ -1089,7 +1171,12 @@ def process_document(
     return source_file
 
 
-def process_document_job(source_file_id: str, job_id: str) -> None:
+def process_document_job(
+    source_file_id: str,
+    job_id: str,
+    mode: str = "failed_only",
+    overwrite_manual: bool = False,
+) -> None:
     """RQ worker entry point for processing a queued document."""
     settings = get_settings()
     session_factory = get_session_factory()
@@ -1100,6 +1187,8 @@ def process_document_job(source_file_id: str, job_id: str) -> None:
             uuid.UUID(job_id),
             session=session,
             settings=settings,
+            mode=mode,
+            overwrite_manual=overwrite_manual,
         )
     finally:
         session.close()

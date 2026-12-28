@@ -267,3 +267,119 @@ def validate_and_crosscheck_source_file(
     )
     session.flush()
     return metrics
+
+
+def revalidate_and_crosscheck_record(
+    session: Session,
+    record: Record,
+    *,
+    today: date | None = None,
+    tolerance: Decimal = DEFAULT_MATH_TOLERANCE,
+) -> dict[str, Any]:
+    """Re-run single-record validation, duplicate detection, and cross-checking after manual edit.
+
+    Preserves worker-level warnings (e.g. SEGMENT_OVERSIZED), recomputes all single-record
+    rules for `record`, and refreshes CrossCheck + relational issues across all records so
+    both `record` and any affected counterparts reflect the correction immediately.
+    """
+    all_records = session.scalars(
+        select(Record)
+        .where(Record.extraction_status == "extracted")
+        .options(
+            selectinload(Record.line_items),
+            selectinload(Record.source_file),
+            selectinload(Record.validation_issues),
+        )
+    ).all()
+
+    snapshots_by_id: dict[uuid.UUID, RecordSnapshot] = {
+        rec.id: RecordSnapshot.from_orm(rec) for rec in all_records
+    }
+    all_snapshots = list(snapshots_by_id.values())
+    records_by_id: dict[uuid.UUID, Record] = {rec.id: rec for rec in all_records}
+
+    local_findings_by_id: dict[uuid.UUID, list[ValidationFinding]] = {}
+    for rec in all_records:
+        if rec.id == record.id:
+            snap = snapshots_by_id[rec.id]
+            # Preserve non-blocking worker findings (except LOW_OCR_CONFIDENCE once user verified)
+            preserved = _orm_issues_to_findings(
+                rec.validation_issues,
+                exclude_codes=frozenset(
+                    set(RELATIONAL_ISSUE_CODES)
+                    | {
+                        "MISSING_REQUIRED_FIELD",
+                        "INVALID_NUMBER",
+                        "LINE_ITEM_MATH_MISMATCH",
+                        "SUBTOTAL_MATH_MISMATCH",
+                        "TOTAL_MATH_MISMATCH",
+                        "INVALID_DATE",
+                        "FUTURE_DATE",
+                        "VALUE_NOT_IN_SOURCE",
+                        "LOW_OCR_CONFIDENCE",
+                    }
+                ),
+            )
+            local = validate_record(snap, today=today, tolerance=tolerance)
+            # When a user manually corrects a record, VALUE_NOT_IN_SOURCE should not block
+            # their explicit correction if they fixed a misread OCR/PDF value.
+            filtered_local = [f for f in local if f.code != "VALUE_NOT_IN_SOURCE"]
+            local_findings_by_id[rec.id] = preserved + filtered_local
+        else:
+            local_findings_by_id[rec.id] = _orm_issues_to_findings(
+                rec.validation_issues,
+                exclude_codes=RELATIONAL_ISSUE_CODES,
+            )
+
+    report = crosscheck_records(all_snapshots, tolerance=tolerance)
+    cc_issues_by_id = crosscheck_findings_to_issues(report, snapshots_by_id)
+
+    session.execute(delete(CrossCheck))
+    for finding in (*report.pdf_to_pdf, *report.pdf_to_excel):
+        session.add(
+            CrossCheck(
+                source_record_id=finding.source_record_id,
+                target_record_id=finding.target_record_id,
+                check_kind=finding.check_kind,
+                match_tier=finding.match_tier,
+                match_confidence=finding.match_confidence,
+                outcome=finding.outcome,
+                diff_json=finding.diff,
+            )
+        )
+
+    target_errors = 0
+    target_warnings = 0
+    for rec_id, rec in records_by_id.items():
+        snap = snapshots_by_id[rec_id]
+        dup_findings = check_duplicate_invoices(snap, all_snapshots)
+        likely_findings = check_likely_duplicates(snap, all_snapshots, tolerance=tolerance)
+        cc_findings = cc_issues_by_id.get(rec_id, [])
+        combined = local_findings_by_id[rec_id] + dup_findings + likely_findings + cc_findings
+
+        if rec_id == record.id:
+            _persist_issues_for_record(session, rec, combined)
+            target_errors = sum(1 for f in combined if f.severity == "error")
+            target_warnings = sum(1 for f in combined if f.severity == "warning")
+        else:
+            existing_rel = [
+                (i.code, i.severity, i.field_name, i.message, i.related_record_id)
+                for i in rec.validation_issues
+                if i.code in RELATIONAL_ISSUE_CODES
+            ]
+            new_rel = [
+                (f.code, f.severity, f.field, f.message, f.related_record_id)
+                for f in (dup_findings + likely_findings + cc_findings)
+            ]
+            if sorted(existing_rel, key=str) != sorted(new_rel, key=str):
+                _persist_issues_for_record(session, rec, combined)
+
+    metrics = {
+        "errors": target_errors,
+        "warnings": target_warnings,
+        "needs_review": record.needs_review,
+        "pdf_to_pdf_pairs": len(report.pdf_to_pdf),
+        "pdf_to_excel_pairs": len(report.pdf_to_excel),
+    }
+    session.flush()
+    return metrics

@@ -5,15 +5,15 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import EnqueueFn, get_enqueue_fn, require_api_key
+from app.api.deps import EnqueueFn, get_enqueue_fn, invoke_enqueue, require_api_key
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.models import CrossCheck, ProcessingJob, Record, SourceFile
+from app.models import CrossCheck, ProcessingEvent, ProcessingJob, Record, SourceFile
 from app.parsing.sniff import UploadValidationError, save_validated_upload
 from app.schemas import (
     CrossCheckResponse,
@@ -26,6 +26,9 @@ from app.schemas import (
     LineItemResponse,
     ProcessingEventResponse,
     RecordResponse,
+    RecordRevisionResponse,
+    ReprocessRequest,
+    ReprocessResponse,
     ValidationIssueResponse,
     format_money,
     format_quantity,
@@ -38,6 +41,21 @@ router = APIRouter(
     tags=["documents"],
     dependencies=[Depends(require_api_key)],
 )
+
+
+def to_event_response(ev: ProcessingEvent) -> ProcessingEventResponse:
+    return ProcessingEventResponse(
+        id=ev.id,
+        source_file_id=ev.source_file_id,
+        job_id=ev.job_id,
+        record_id=ev.record_id,
+        event_type=ev.event_type,
+        level=ev.level,
+        stage=ev.stage,
+        message=ev.message,
+        details=dict(ev.details_json or {}),
+        created_at=ev.created_at,
+    )
 
 
 def _to_status_response(source_file: SourceFile) -> DocumentStatusResponse:
@@ -57,21 +75,7 @@ def _to_status_response(source_file: SourceFile) -> DocumentStatusResponse:
         )
         for job in source_file.jobs
     ]
-    events = [
-        ProcessingEventResponse(
-            id=ev.id,
-            source_file_id=ev.source_file_id,
-            job_id=ev.job_id,
-            record_id=ev.record_id,
-            event_type=ev.event_type,
-            level=ev.level,
-            stage=ev.stage,
-            message=ev.message,
-            details=dict(ev.details_json or {}),
-            created_at=ev.created_at,
-        )
-        for ev in source_file.events
-    ]
+    events = [to_event_response(ev) for ev in source_file.events]
     needs_review_count = sum(1 for rec in source_file.records if rec.needs_review)
     return DocumentStatusResponse(
         id=source_file.id,
@@ -93,7 +97,7 @@ def _to_status_response(source_file: SourceFile) -> DocumentStatusResponse:
     )
 
 
-def _load_crosschecks_by_record(
+def load_crosschecks_by_record(
     db: Session,
     record_ids: list[uuid.UUID],
 ) -> dict[uuid.UUID, list[CrossCheckResponse]]:
@@ -156,10 +160,12 @@ def _load_crosschecks_by_record(
     return by_record
 
 
-def _to_record_response(
+def to_record_response(
     record: Record,
     original_filename: str,
+    *,
     cross_checks: list[CrossCheckResponse] | None = None,
+    events: list[ProcessingEventResponse] | None = None,
 ) -> RecordResponse:
     return RecordResponse(
         id=record.id,
@@ -176,6 +182,7 @@ def _to_record_response(
         extraction_status=record.extraction_status,
         validation_status=record.validation_status,
         needs_review=record.needs_review,
+        is_manually_corrected=record.is_manually_corrected,
         invoice_number=record.invoice_number,
         invoice_date=record.invoice_date,
         invoice_date_raw=record.invoice_date_raw,
@@ -212,6 +219,16 @@ def _to_record_response(
             for issue in record.validation_issues
         ],
         cross_checks=list(cross_checks or []),
+        revisions=[
+            RecordRevisionResponse(
+                id=rev.id,
+                changed_fields=dict(rev.changed_fields_json or {}),
+                note=rev.note,
+                created_at=rev.created_at,
+            )
+            for rev in record.revisions
+        ],
+        events=list(events or []),
         raw_text=record.raw_text,
         created_at=record.created_at,
         updated_at=record.updated_at,
@@ -465,6 +482,8 @@ def list_documents(
     rows = db.scalars(stmt).all()
     return DocumentListResponse(
         total=total,
+        limit=limit,
+        offset=offset,
         items=[_to_status_response(row) for row in rows],
     )
 
@@ -507,6 +526,7 @@ def get_document_result(
         .options(
             selectinload(SourceFile.records).selectinload(Record.line_items),
             selectinload(SourceFile.records).selectinload(Record.validation_issues),
+            selectinload(SourceFile.records).selectinload(Record.revisions),
         )
     )
     if source_file is None:
@@ -519,9 +539,9 @@ def get_document_result(
         )
 
     rec_ids = [rec.id for rec in source_file.records]
-    cc_by_record = _load_crosschecks_by_record(db, rec_ids)
+    cc_by_record = load_crosschecks_by_record(db, rec_ids)
     records = [
-        _to_record_response(
+        to_record_response(
             record,
             source_file.original_filename,
             cross_checks=cc_by_record.get(record.id, []),
@@ -573,3 +593,175 @@ def download_document(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+ACTIVE_PROCESSING_STATUSES = frozenset({"queued", "parsing", "extracting", "validating"})
+
+
+def _enqueue_reprocess(
+    document_id: uuid.UUID,
+    payload: ReprocessRequest,
+    db: Session,
+    settings: Settings,
+    enqueue_fn: EnqueueFn,
+) -> ReprocessResponse:
+    source_file = db.scalar(
+        select(SourceFile)
+        .where(SourceFile.id == document_id)
+        .options(selectinload(SourceFile.jobs))
+    )
+    if source_file is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "NOT_FOUND",
+                "message": f"Document '{document_id}' was not found.",
+            },
+        )
+
+    if source_file.status in ACTIVE_PROCESSING_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "DOCUMENT_ALREADY_PROCESSING",
+                "message": f"Document '{document_id}' is currently '{source_file.status}' and cannot be retried yet.",
+            },
+        )
+
+    if payload.mode == "failed_only" and source_file.status == "completed":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "NO_FAILED_WORK",
+                "message": (
+                    f"Document '{document_id}' already completed without failed segments. "
+                    "Use mode='full' to force full reprocessing."
+                ),
+            },
+        )
+
+    file_path = Path(source_file.stored_path)
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "FILE_MISSING",
+                "message": "Stored document file is no longer available on disk for reprocessing.",
+            },
+        )
+
+    max_attempt = max((job.attempt for job in source_file.jobs), default=0)
+    next_attempt = max_attempt + 1
+    previous_status = source_file.status
+
+    new_job = ProcessingJob(
+        id=uuid.uuid4(),
+        source_file_id=source_file.id,
+        attempt=next_attempt,
+        trigger="manual_reprocess",
+        state="queued",
+        stage="queued",
+    )
+    source_file.status = "queued"
+    source_file.error_code = None
+    source_file.error_message = None
+    db.add(new_job)
+    db.flush()
+    log_processing_event(
+        db,
+        source_file_id=source_file.id,
+        job_id=new_job.id,
+        event_type="reprocess_requested",
+        level="info",
+        stage="queued",
+        message=(
+            f"Queued retry attempt {next_attempt} for '{source_file.original_filename}' "
+            f"(previous_status={previous_status}, mode={payload.mode})."
+        ),
+        details={
+            "previous_status": previous_status,
+            "attempt": next_attempt,
+            "mode": payload.mode,
+            "overwrite_manual": payload.overwrite_manual,
+        },
+    )
+    db.commit()
+
+    try:
+        rq_job_id = invoke_enqueue(
+            enqueue_fn,
+            source_file.id,
+            new_job.id,
+            settings,
+            mode=payload.mode,
+            overwrite_manual=payload.overwrite_manual,
+        )
+    except Exception as exc:
+        source_file.status = "failed"
+        source_file.error_code = "QUEUE_UNAVAILABLE"
+        source_file.error_message = f"Failed to enqueue reprocess job: {exc}"
+        new_job.state = "failed"
+        new_job.error_message = str(exc)
+        log_processing_event(
+            db,
+            source_file_id=source_file.id,
+            job_id=new_job.id,
+            event_type="enqueue_failed",
+            level="error",
+            stage="queued",
+            message=f"Failed to enqueue reprocess job: {exc}",
+            details={"code": "QUEUE_UNAVAILABLE"},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "QUEUE_UNAVAILABLE",
+                "message": "Background job queue is temporarily unavailable.",
+            },
+        ) from exc
+
+    new_job.rq_job_id = rq_job_id
+    db.commit()
+
+    return ReprocessResponse(
+        document_id=source_file.id,
+        job_id=new_job.id,
+        attempt=next_attempt,
+        status=source_file.status,
+        mode=payload.mode,
+        overwrite_manual=payload.overwrite_manual,
+    )
+
+
+@router.post(
+    "/{document_id}/reprocess",
+    response_model=ReprocessResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def reprocess_document(
+    document_id: uuid.UUID,
+    payload: ReprocessRequest = Body(default_factory=ReprocessRequest),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    enqueue_fn: EnqueueFn = Depends(get_enqueue_fn),
+) -> ReprocessResponse:
+    """Retry a failed or partial_failed document job (or force full reprocessing)."""
+    return _enqueue_reprocess(document_id, payload, db, settings, enqueue_fn)
+
+
+@router.post(
+    "/{document_id}/retry",
+    response_model=ReprocessResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    include_in_schema=False,
+)
+def retry_document(
+    document_id: uuid.UUID,
+    payload: ReprocessRequest = Body(default_factory=ReprocessRequest),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    enqueue_fn: EnqueueFn = Depends(get_enqueue_fn),
+) -> ReprocessResponse:
+    """Alias for POST /documents/{document_id}/reprocess."""
+    return _enqueue_reprocess(document_id, payload, db, settings, enqueue_fn)

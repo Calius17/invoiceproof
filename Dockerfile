@@ -20,6 +20,7 @@ ENV OMP_THREAD_LIMIT=1
 COPY alembic ./alembic
 COPY app ./app
 COPY samples ./samples
+COPY scripts ./scripts
 COPY tests ./tests
 
 EXPOSE 8000
