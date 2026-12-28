@@ -112,6 +112,7 @@ class ExtractedDocument(BaseModel):
     line_items: list[ExtractedLineItem] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)
     uncertain_fields: list[str] = Field(default_factory=list)
+    bad_numeric_fields: dict[str, str] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +176,19 @@ class JobSummaryResponse(BaseModel):
     created_at: datetime
 
 
+class ProcessingEventResponse(BaseModel):
+    id: int
+    source_file_id: uuid.UUID | None = None
+    job_id: uuid.UUID | None = None
+    record_id: uuid.UUID | None = None
+    event_type: str
+    level: str
+    stage: str | None = None
+    message: str
+    details: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+
 class DocumentStatusResponse(BaseModel):
     id: uuid.UUID
     original_filename: str
@@ -185,9 +199,11 @@ class DocumentStatusResponse(BaseModel):
     total_units: int | None = None
     processed_units: int = 0
     record_count: int = 0
+    needs_review_count: int = 0
     error_code: str | None = None
     error_message: str | None = None
     jobs: list[JobSummaryResponse] = Field(default_factory=list)
+    events: list[ProcessingEventResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -203,6 +219,27 @@ class LineItemResponse(BaseModel):
     quantity: str | None = None
     unit_price: str | None = None
     amount: str | None = None
+
+
+class ValidationIssueResponse(BaseModel):
+    code: str
+    severity: str
+    field: str | None = None
+    message: str
+    expected_value: str | None = None
+    actual_value: str | None = None
+    related_record_id: uuid.UUID | None = None
+
+
+class CrossCheckResponse(BaseModel):
+    id: uuid.UUID
+    check_kind: str
+    match_tier: str
+    match_confidence: str
+    outcome: str
+    counterpart_record_id: uuid.UUID
+    counterpart_label: str | None = None
+    diff: dict[str, Any] = Field(default_factory=dict)
 
 
 class RecordResponse(BaseModel):
@@ -234,6 +271,8 @@ class RecordResponse(BaseModel):
     line_items: list[LineItemResponse] = Field(default_factory=list)
     uncertain_fields: list[str] = Field(default_factory=list)
     evidence: dict[str, str] = Field(default_factory=dict)
+    validation_issues: list[ValidationIssueResponse] = Field(default_factory=list)
+    cross_checks: list[CrossCheckResponse] = Field(default_factory=list)
     raw_text: str
     created_at: datetime
     updated_at: datetime

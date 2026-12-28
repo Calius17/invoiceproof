@@ -83,6 +83,11 @@ class SourceFile(Base):
         cascade="all, delete-orphan",
         order_by="Record.segment_index.asc()",
     )
+    events: Mapped[list[ProcessingEvent]] = relationship(
+        back_populates="source_file",
+        cascade="all, delete-orphan",
+        order_by="ProcessingEvent.created_at.asc()",
+    )
 
 
 class ProcessingJob(Base):
@@ -315,3 +320,38 @@ class RecordRevision(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
     record: Mapped[Record] = relationship(back_populates="revisions")
+
+
+class ProcessingEvent(Base):
+    """Append-only event log for uploads, parsing, extraction, validation, and errors."""
+
+    __tablename__ = "processing_events"
+    __table_args__ = (
+        Index("ix_processing_events_file_created", "source_file_id", "created_at"),
+        Index("ix_processing_events_type_created", "event_type", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    source_file_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("source_files.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("processing_jobs.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    record_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("records.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    level: Mapped[str] = mapped_column(String(16), nullable=False, default="info")
+    stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    source_file: Mapped[SourceFile | None] = relationship(back_populates="events")

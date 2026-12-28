@@ -7,15 +7,16 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import EnqueueFn, get_enqueue_fn, require_api_key
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.models import ProcessingJob, Record, SourceFile
+from app.models import CrossCheck, ProcessingJob, Record, SourceFile
 from app.parsing.sniff import UploadValidationError, save_validated_upload
 from app.schemas import (
+    CrossCheckResponse,
     DocumentListResponse,
     DocumentResultResponse,
     DocumentStatusResponse,
@@ -23,10 +24,14 @@ from app.schemas import (
     DocumentUploadResponse,
     JobSummaryResponse,
     LineItemResponse,
+    ProcessingEventResponse,
     RecordResponse,
+    ValidationIssueResponse,
     format_money,
     format_quantity,
 )
+from app.validation.service import log_processing_event
+from app.validation.types import RecordSnapshot
 
 router = APIRouter(
     prefix="/documents",
@@ -52,6 +57,22 @@ def _to_status_response(source_file: SourceFile) -> DocumentStatusResponse:
         )
         for job in source_file.jobs
     ]
+    events = [
+        ProcessingEventResponse(
+            id=ev.id,
+            source_file_id=ev.source_file_id,
+            job_id=ev.job_id,
+            record_id=ev.record_id,
+            event_type=ev.event_type,
+            level=ev.level,
+            stage=ev.stage,
+            message=ev.message,
+            details=dict(ev.details_json or {}),
+            created_at=ev.created_at,
+        )
+        for ev in source_file.events
+    ]
+    needs_review_count = sum(1 for rec in source_file.records if rec.needs_review)
     return DocumentStatusResponse(
         id=source_file.id,
         original_filename=source_file.original_filename,
@@ -62,15 +83,84 @@ def _to_status_response(source_file: SourceFile) -> DocumentStatusResponse:
         total_units=source_file.total_units,
         processed_units=source_file.processed_units,
         record_count=len(source_file.records),
+        needs_review_count=needs_review_count,
         error_code=source_file.error_code,
         error_message=source_file.error_message,
         jobs=jobs,
+        events=events,
         created_at=source_file.created_at,
         updated_at=source_file.updated_at,
     )
 
 
-def _to_record_response(record: Record, original_filename: str) -> RecordResponse:
+def _load_crosschecks_by_record(
+    db: Session,
+    record_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, list[CrossCheckResponse]]:
+    if not record_ids:
+        return {}
+    rows = db.scalars(
+        select(CrossCheck).where(
+            or_(
+                CrossCheck.source_record_id.in_(record_ids),
+                CrossCheck.target_record_id.in_(record_ids),
+            )
+        )
+    ).all()
+    if not rows:
+        return {}
+
+    counterpart_ids: set[uuid.UUID] = set()
+    for row in rows:
+        counterpart_ids.add(row.source_record_id)
+        counterpart_ids.add(row.target_record_id)
+
+    counterpart_records = db.scalars(
+        select(Record)
+        .where(Record.id.in_(counterpart_ids))
+        .options(selectinload(Record.source_file))
+    ).all()
+    labels = {
+        rec.id: RecordSnapshot.from_orm(rec).display_label()
+        for rec in counterpart_records
+    }
+
+    by_record: dict[uuid.UUID, list[CrossCheckResponse]] = {rid: [] for rid in record_ids}
+    for row in rows:
+        if row.source_record_id in by_record:
+            by_record[row.source_record_id].append(
+                CrossCheckResponse(
+                    id=row.id,
+                    check_kind=row.check_kind,
+                    match_tier=row.match_tier,
+                    match_confidence=str(row.match_confidence),
+                    outcome=row.outcome,
+                    counterpart_record_id=row.target_record_id,
+                    counterpart_label=labels.get(row.target_record_id),
+                    diff=dict(row.diff_json or {}),
+                )
+            )
+        if row.target_record_id in by_record:
+            by_record[row.target_record_id].append(
+                CrossCheckResponse(
+                    id=row.id,
+                    check_kind=row.check_kind,
+                    match_tier=row.match_tier,
+                    match_confidence=str(row.match_confidence),
+                    outcome=row.outcome,
+                    counterpart_record_id=row.source_record_id,
+                    counterpart_label=labels.get(row.source_record_id),
+                    diff=dict(row.diff_json or {}),
+                )
+            )
+    return by_record
+
+
+def _to_record_response(
+    record: Record,
+    original_filename: str,
+    cross_checks: list[CrossCheckResponse] | None = None,
+) -> RecordResponse:
     return RecordResponse(
         id=record.id,
         source_file_id=record.source_file_id,
@@ -91,7 +181,7 @@ def _to_record_response(record: Record, original_filename: str) -> RecordRespons
         invoice_date_raw=record.invoice_date_raw,
         supplier_name=record.supplier_name,
         customer_name=record.customer_name,
-        currency=record.currency,
+        currency=record.currency.strip() if isinstance(record.currency, str) else None,
         subtotal=format_money(record.subtotal),
         tax=format_money(record.tax),
         discount=format_money(record.discount),
@@ -109,6 +199,19 @@ def _to_record_response(record: Record, original_filename: str) -> RecordRespons
         ],
         uncertain_fields=list(record.uncertain_fields or []),
         evidence=dict(record.evidence_json or {}),
+        validation_issues=[
+            ValidationIssueResponse(
+                code=issue.code,
+                severity=issue.severity,
+                field=issue.field_name,
+                message=issue.message,
+                expected_value=issue.expected_value,
+                actual_value=issue.actual_value,
+                related_record_id=issue.related_record_id,
+            )
+            for issue in record.validation_issues
+        ],
+        cross_checks=list(cross_checks or []),
         raw_text=record.raw_text,
         created_at=record.created_at,
         updated_at=record.updated_at,
@@ -157,6 +260,15 @@ async def upload_documents(
                 max_archive_entries=settings.max_archive_entries,
             )
         except UploadValidationError as exc:
+            log_processing_event(
+                db,
+                event_type="upload_rejected",
+                level="error",
+                stage="upload",
+                message=f"Rejected upload '{upload.filename or 'unknown'}' ({exc.code}): {exc.message}",
+                details={"filename": upload.filename or "unknown", "code": exc.code},
+            )
+            db.commit()
             if not is_batch:
                 raise
             items.append(
@@ -179,7 +291,14 @@ async def upload_documents(
                 .where(
                     SourceFile.sha256 == saved.sha256,
                     SourceFile.status.in_(
-                        ["queued", "parsing", "extracting", "completed", "partial_failed"]
+                        [
+                            "queued",
+                            "parsing",
+                            "extracting",
+                            "validating",
+                            "completed",
+                            "partial_failed",
+                        ]
                     ),
                 )
                 .order_by(SourceFile.created_at.desc())
@@ -193,6 +312,24 @@ async def upload_documents(
                     .order_by(ProcessingJob.created_at.desc())
                     .limit(1)
                 )
+                log_processing_event(
+                    db,
+                    source_file_id=existing.id,
+                    job_id=latest_job.id if latest_job else None,
+                    event_type="duplicate_file_detected",
+                    level="warning",
+                    stage="upload",
+                    message=(
+                        f"Uploaded file '{saved.original_filename}' matches existing file "
+                        f"'{existing.original_filename}' by SHA-256."
+                    ),
+                    details={
+                        "uploaded_filename": saved.original_filename,
+                        "matched_file_id": str(existing.id),
+                        "sha256": saved.sha256,
+                    },
+                )
+                db.commit()
                 items.append(
                     DocumentUploadItem(
                         id=existing.id,
@@ -226,6 +363,23 @@ async def upload_documents(
         )
         db.add(source_file)
         db.add(job)
+        db.flush()
+        log_processing_event(
+            db,
+            source_file_id=source_file.id,
+            job_id=job.id,
+            event_type="upload_accepted",
+            level="info",
+            stage="upload",
+            message=f"Accepted upload '{saved.original_filename}' ({saved.size_bytes} bytes).",
+            details={
+                "filename": saved.original_filename,
+                "source_kind": saved.source_kind,
+                "file_ext": saved.file_ext,
+                "size_bytes": saved.size_bytes,
+                "force": force,
+            },
+        )
         db.commit()
 
         try:
@@ -236,6 +390,16 @@ async def upload_documents(
             source_file.error_message = f"Failed to enqueue background job: {exc}"
             job.state = "failed"
             job.error_message = str(exc)
+            log_processing_event(
+                db,
+                source_file_id=source_file.id,
+                job_id=job.id,
+                event_type="enqueue_failed",
+                level="error",
+                stage="upload",
+                message=f"Failed to enqueue background job: {exc}",
+                details={"code": "QUEUE_UNAVAILABLE"},
+            )
             db.commit()
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -284,7 +448,11 @@ def list_documents(
     count_stmt = select(func.count()).select_from(SourceFile)
     stmt = (
         select(SourceFile)
-        .options(selectinload(SourceFile.jobs), selectinload(SourceFile.records))
+        .options(
+            selectinload(SourceFile.jobs),
+            selectinload(SourceFile.records),
+            selectinload(SourceFile.events),
+        )
         .order_by(SourceFile.created_at.desc())
         .limit(limit)
         .offset(offset)
@@ -306,11 +474,15 @@ def get_document_status(
     document_id: uuid.UUID,
     db: Session = Depends(get_db),
 ) -> DocumentStatusResponse:
-    """Get processing status, page progress, and job history for a document."""
+    """Get processing status, page progress, events, and job history for a document."""
     source_file = db.scalar(
         select(SourceFile)
         .where(SourceFile.id == document_id)
-        .options(selectinload(SourceFile.jobs), selectinload(SourceFile.records))
+        .options(
+            selectinload(SourceFile.jobs),
+            selectinload(SourceFile.records),
+            selectinload(SourceFile.events),
+        )
     )
     if source_file is None:
         raise HTTPException(
@@ -328,11 +500,14 @@ def get_document_result(
     document_id: uuid.UUID,
     db: Session = Depends(get_db),
 ) -> DocumentResultResponse:
-    """Get extracted structured JSON result(s) for a processed document."""
+    """Get extracted structured JSON result(s), validation issues, and cross-checks."""
     source_file = db.scalar(
         select(SourceFile)
         .where(SourceFile.id == document_id)
-        .options(selectinload(SourceFile.records).selectinload(Record.line_items))
+        .options(
+            selectinload(SourceFile.records).selectinload(Record.line_items),
+            selectinload(SourceFile.records).selectinload(Record.validation_issues),
+        )
     )
     if source_file is None:
         raise HTTPException(
@@ -343,8 +518,14 @@ def get_document_result(
             },
         )
 
+    rec_ids = [rec.id for rec in source_file.records]
+    cc_by_record = _load_crosschecks_by_record(db, rec_ids)
     records = [
-        _to_record_response(record, source_file.original_filename)
+        _to_record_response(
+            record,
+            source_file.original_filename,
+            cross_checks=cc_by_record.get(record.id, []),
+        )
         for record in source_file.records
     ]
     return DocumentResultResponse(
@@ -364,7 +545,7 @@ def download_document(
     document_id: uuid.UUID,
     db: Session = Depends(get_db),
 ) -> FileResponse:
-    """Download the raw uploaded PDF safely with attachment and nosniff headers."""
+    """Download the raw uploaded file safely with attachment and nosniff headers."""
     source_file = db.get(SourceFile, document_id)
     if source_file is None:
         raise HTTPException(

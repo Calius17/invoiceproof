@@ -1,11 +1,11 @@
-"""Background RQ task that parses PDF, image, TIFF, and spreadsheet files and runs extraction."""
+"""Background RQ task: parse, split, extract (with capped vision fallback), validate, and cross-check."""
 
 from __future__ import annotations
 
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -51,6 +51,9 @@ from app.parsing.spreadsheet import (
     extract_spreadsheet,
 )
 from app.schemas import ExtractedDocument
+from app.validation.rules import get_missing_required_fields
+from app.validation.service import log_processing_event, validate_and_crosscheck_source_file
+from app.validation.types import ValidationFinding
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +102,6 @@ def _persist_extracted_record(
     page_end: int | None = None,
     sheet_name: str | None = None,
     row_number: int | None = None,
-    extra_issues: list[tuple[str, str, str]] | None = None,
 ) -> Record:
     record = session.scalar(
         select(Record).where(
@@ -116,9 +118,6 @@ def _persist_extracted_record(
         )
         session.add(record)
 
-    issues = list(extra_issues or [])
-    needs_review = bool(extracted.uncertain_fields) or bool(issues)
-
     record.page_start = page_start
     record.page_end = page_end
     record.sheet_name = sheet_name
@@ -126,8 +125,6 @@ def _persist_extracted_record(
     record.document_type = extracted.document_type
     record.extraction_mode = extraction_mode
     record.extraction_status = "extracted"
-    record.validation_status = "needs_review" if needs_review else "valid"
-    record.needs_review = needs_review
     record.invoice_number = extracted.invoice_number
     record.norm_invoice_number = normalize_invoice_number(extracted.invoice_number)
     record.invoice_date = extracted.invoice_date
@@ -158,17 +155,7 @@ def _persist_extracted_record(
                 amount=item.amount,
             )
         )
-
-    session.execute(delete(ValidationIssue).where(ValidationIssue.record_id == record.id))
-    for code, severity, message in issues:
-        session.add(
-            ValidationIssue(
-                record_id=record.id,
-                code=code,
-                severity=severity,
-                message=message,
-            )
-        )
+    session.flush()
     return record
 
 
@@ -229,6 +216,7 @@ def _fail_file_and_job(
     *,
     code: str,
     message: str,
+    stage: str | None = None,
 ) -> SourceFile:
     source_file.status = "failed"
     source_file.error_code = code
@@ -236,8 +224,34 @@ def _fail_file_and_job(
     job.state = "failed"
     job.error_message = message
     job.finished_at = _utcnow()
+    log_processing_event(
+        session,
+        source_file_id=source_file.id,
+        job_id=job.id,
+        event_type="job_failed",
+        level="error",
+        stage=stage or job.stage,
+        message=f"Processing failed ({code}): {message}",
+        details={"code": code},
+    )
     session.commit()
     return source_file
+
+
+def _render_pages_for_vision(
+    stored_path: Path,
+    source_kind: str,
+    page_numbers: list[int],
+    dpi: int,
+) -> list[tuple[bytes, str]]:
+    images: list[tuple[bytes, str]] = []
+    for pnum in page_numbers:
+        if source_kind == "pdf":
+            png_bytes = render_pdf_page_png(stored_path, pnum, dpi=dpi)
+        else:
+            png_bytes = render_image_frame_png(stored_path, pnum)
+        images.append((png_bytes, "image/png"))
+    return images
 
 
 def process_document(
@@ -247,8 +261,9 @@ def process_document(
     session: Session,
     settings: Settings,
     genai_client: GenAIClient | None = None,
+    today: date | None = None,
 ) -> SourceFile:
-    """Execute multi-format parsing -> splitting -> text/vision/spreadsheet extraction -> DB persistence."""
+    """Execute parse -> split -> extract (with capped vision fallback) -> validate -> cross-check."""
     started = time.monotonic()
 
     source_file = session.get(SourceFile, source_file_id)
@@ -267,6 +282,7 @@ def process_document(
             started_at=_utcnow(),
         )
         session.add(job)
+        session.flush()
     else:
         job.state = "running"
         job.stage = "parse"
@@ -276,6 +292,16 @@ def process_document(
     source_file.status = "parsing"
     source_file.error_code = None
     source_file.error_message = None
+    log_processing_event(
+        session,
+        source_file_id=source_file.id,
+        job_id=job.id,
+        event_type="job_started",
+        level="info",
+        stage="parse",
+        message=f"Started processing '{source_file.original_filename}' ({source_file.source_kind}).",
+        details={"file_ext": source_file.file_ext, "size_bytes": source_file.size_bytes},
+    )
     session.commit()
 
     stored_path = Path(source_file.stored_path)
@@ -292,6 +318,8 @@ def process_document(
     llm_calls = 0
     succeeded_segments = 0
     failed_segments = 0
+    extra_issues_by_record: dict[uuid.UUID, list[ValidationFinding]] = {}
+    bad_numeric_by_record: dict[uuid.UUID, dict[str, str]] = {}
 
     # -----------------------------------------------------------------------
     # Branch A: Spreadsheets (XLSX, XLS, CSV)
@@ -328,9 +356,27 @@ def process_document(
                 job,
                 code=exc.code,
                 message=exc.message,
+                stage="parse",
             )
 
         parse_ms = int((time.monotonic() - parse_start) * 1000)
+        log_processing_event(
+            session,
+            source_file_id=source_file.id,
+            job_id=job.id,
+            event_type="parse_completed",
+            level="info",
+            stage="parse",
+            message=(
+                f"Parsed {parsed_sheet_doc.total_sheets} sheet(s) yielding "
+                f"{len(parsed_sheet_doc.records)} record(s)."
+            ),
+            details={
+                "sheets": parsed_sheet_doc.total_sheets,
+                "records": len(parsed_sheet_doc.records),
+                "parse_ms": parse_ms,
+            },
+        )
         source_file.status = "extracting"
         job.stage = "extract"
         session.commit()
@@ -351,7 +397,7 @@ def process_document(
                 continue
 
             if sp_rec.mode == "spreadsheet_map" and sp_rec.extracted is not None:
-                _persist_extracted_record(
+                rec = _persist_extracted_record(
                     session,
                     source_file,
                     segment_index=seg_idx,
@@ -361,6 +407,8 @@ def process_document(
                     sheet_name=sp_rec.sheet_name,
                     row_number=sp_rec.row_number,
                 )
+                if sp_rec.extracted.bad_numeric_fields:
+                    bad_numeric_by_record[rec.id] = dict(sp_rec.extracted.bad_numeric_fields)
                 succeeded_segments += 1
                 session.commit()
             else:
@@ -371,7 +419,7 @@ def process_document(
                         prompt_path=prompt_path,
                     )
                     llm_calls += 1
-                    _persist_extracted_record(
+                    rec = _persist_extracted_record(
                         session,
                         source_file,
                         segment_index=seg_idx,
@@ -381,6 +429,8 @@ def process_document(
                         sheet_name=sp_rec.sheet_name,
                         row_number=sp_rec.row_number,
                     )
+                    if extracted.bad_numeric_fields:
+                        bad_numeric_by_record[rec.id] = dict(extracted.bad_numeric_fields)
                     succeeded_segments += 1
                     session.commit()
                 except TransientExtractionError as exc:
@@ -391,11 +441,12 @@ def process_document(
                         job,
                         code="EXTRACTION_TRANSIENT_ERROR",
                         message=str(exc),
+                        stage="extract",
                     )
                     raise
                 except ExtractionClientError as exc:
                     logger.error("Extraction failure for sheet %s: %s", sp_rec.sheet_name, exc)
-                    _persist_failed_record(
+                    failed_rec = _persist_failed_record(
                         session,
                         source_file,
                         segment_index=seg_idx,
@@ -405,11 +456,21 @@ def process_document(
                         sheet_name=sp_rec.sheet_name,
                         row_number=sp_rec.row_number,
                     )
+                    log_processing_event(
+                        session,
+                        source_file_id=source_file.id,
+                        job_id=job.id,
+                        record_id=failed_rec.id,
+                        event_type="extraction_failed",
+                        level="error",
+                        stage="extract",
+                        message=f"Spreadsheet template extraction failed on '{sp_rec.sheet_name}': {exc}",
+                        details={"sheet_name": sp_rec.sheet_name, "row_number": sp_rec.row_number},
+                    )
                     failed_segments += 1
                     session.commit()
 
         extract_ms = int((time.monotonic() - extract_start) * 1000)
-        total_ms = int((time.monotonic() - started) * 1000)
 
         if succeeded_segments == 0 and failed_segments > 0:
             return _fail_file_and_job(
@@ -418,7 +479,25 @@ def process_document(
                 job,
                 code="EXTRACTION_FAILED",
                 message="All spreadsheet segments failed extraction.",
+                stage="extract",
             )
+
+        # Stage 4: Validation & Cross-Checking
+        source_file.status = "validating"
+        job.stage = "validate"
+        session.commit()
+
+        validate_start = time.monotonic()
+        val_metrics = validate_and_crosscheck_source_file(
+            session,
+            source_file,
+            job_id=job.id,
+            extra_issues_by_record=extra_issues_by_record,
+            bad_numeric_by_record=bad_numeric_by_record,
+            today=today,
+        )
+        validate_ms = int((time.monotonic() - validate_start) * 1000)
+        total_ms = int((time.monotonic() - started) * 1000)
 
         source_file.status = "partial_failed" if failed_segments > 0 else "completed"
         job.state = "succeeded"
@@ -430,9 +509,24 @@ def process_document(
             "llm_calls": llm_calls,
             "parse_ms": parse_ms,
             "extract_ms": extract_ms,
+            "validate_ms": validate_ms,
             "total_ms": total_ms,
+            **val_metrics,
         }
         job.finished_at = _utcnow()
+        log_processing_event(
+            session,
+            source_file_id=source_file.id,
+            job_id=job.id,
+            event_type="job_completed",
+            level="info",
+            stage="done",
+            message=(
+                f"Completed '{source_file.original_filename}' ({source_file.status}) "
+                f"in {total_ms}ms."
+            ),
+            details=job.metrics_json,
+        )
         session.commit()
         return source_file
 
@@ -478,6 +572,7 @@ def process_document(
                 job,
                 code=exc.code,
                 message=exc.message,
+                stage="parse",
             )
 
         for page in parsed_pdf.pages:
@@ -528,6 +623,7 @@ def process_document(
                 job,
                 code=exc.code,
                 message=exc.message,
+                stage="parse",
             )
 
         ocr_pages = parsed_img.total_pages
@@ -549,9 +645,23 @@ def process_document(
             job,
             code="UNSUPPORTED_FILE_TYPE",
             message=f"Unsupported source kind: {source_file.source_kind}",
+            stage="parse",
         )
 
     parse_ms = int((time.monotonic() - parse_start) * 1000)
+    log_processing_event(
+        session,
+        source_file_id=source_file.id,
+        job_id=job.id,
+        event_type="parse_completed",
+        level="info",
+        stage="parse",
+        message=(
+            f"Parsed {len(page_inputs)} page(s) "
+            f"(digital={digital_pages}, ocr={ocr_pages}) in {parse_ms}ms."
+        ),
+        details={"digital_pages": digital_pages, "ocr_pages": ocr_pages, "parse_ms": parse_ms},
+    )
 
     # Stage 2: Deterministic multi-invoice splitting
     job.stage = "split"
@@ -566,7 +676,19 @@ def process_document(
             job,
             code="EMPTY_DOCUMENT",
             message="No readable invoice or receipt pages were found in the file.",
+            stage="split",
         )
+
+    log_processing_event(
+        session,
+        source_file_id=source_file.id,
+        job_id=job.id,
+        event_type="split_completed",
+        level="info",
+        stage="split",
+        message=f"Split {len(page_inputs)} page(s) into {len(segments)} document segment(s).",
+        details={"segments": len(segments)},
+    )
 
     source_file.status = "extracting"
     job.stage = "extract"
@@ -579,7 +701,7 @@ def process_document(
 
     for seg in segments:
         if seg.error is not None:
-            _persist_failed_record(
+            failed_rec = _persist_failed_record(
                 session,
                 source_file,
                 segment_index=seg.segment_index,
@@ -588,6 +710,17 @@ def process_document(
                 message=seg.error,
                 page_start=seg.page_start,
                 page_end=seg.page_end,
+            )
+            log_processing_event(
+                session,
+                source_file_id=source_file.id,
+                job_id=job.id,
+                record_id=failed_rec.id,
+                event_type="page_parse_failed",
+                level="error",
+                stage="parse",
+                message=f"Segment {seg.segment_index} failed page parsing: {seg.error}",
+                details={"page_start": seg.page_start, "page_end": seg.page_end},
             )
             failed_segments += 1
             session.commit()
@@ -603,14 +736,18 @@ def process_document(
             succeeded_segments += 1
             continue
 
-        extra_issues: list[tuple[str, str, str]] = []
+        extra_findings: list[ValidationFinding] = []
         for warn in seg.warnings:
             if warn == "SEGMENT_OVERSIZED":
-                extra_issues.append(
-                    (
-                        "SEGMENT_OVERSIZED",
-                        "warning",
-                        f"Segment reached max page limit ({settings.max_pages_per_invoice} pages) and was split.",
+                extra_findings.append(
+                    ValidationFinding(
+                        code="SEGMENT_OVERSIZED",
+                        severity="warning",
+                        field=None,
+                        message=(
+                            f"Segment reached max page limit ({settings.max_pages_per_invoice} pages) "
+                            "and was split."
+                        ),
                     )
                 )
 
@@ -623,19 +760,32 @@ def process_document(
                     : min(settings.vision_max_pages_per_invoice, remaining_budget)
                 ]
                 try:
-                    for pnum in target_pages:
-                        if source_file.source_kind == "pdf":
-                            png_bytes = render_pdf_page_png(
-                                stored_path,
-                                pnum,
-                                dpi=settings.ocr_render_dpi,
-                            )
-                        else:
-                            png_bytes = render_image_frame_png(stored_path, pnum)
-                        images.append((png_bytes, "image/png"))
+                    images = _render_pages_for_vision(
+                        stored_path,
+                        source_file.source_kind,
+                        target_pages,
+                        settings.ocr_render_dpi,
+                    )
                     if images:
                         vision_pages_used += len(images)
                         extraction_mode = "gemini_vision"
+                        log_processing_event(
+                            session,
+                            source_file_id=source_file.id,
+                            job_id=job.id,
+                            event_type="vision_fallback_triggered",
+                            level="info",
+                            stage="extract",
+                            message=(
+                                f"Segment {seg.segment_index} triggered vision fallback "
+                                f"(low OCR confidence) on page(s) {target_pages}."
+                            ),
+                            details={
+                                "segment_index": seg.segment_index,
+                                "reason": "low_ocr_confidence",
+                                "pages": target_pages,
+                            },
+                        )
                 except Exception as exc:
                     logger.warning(
                         "Failed rendering vision fallback PNG for %s segment %d: %s",
@@ -644,20 +794,35 @@ def process_document(
                         exc,
                     )
                     images.clear()
-                    extra_issues.append(
-                        (
-                            "LOW_OCR_CONFIDENCE",
-                            "warning",
-                            f"Low OCR confidence and vision image rendering failed: {exc}",
+                    extra_findings.append(
+                        ValidationFinding(
+                            code="LOW_OCR_CONFIDENCE",
+                            severity="warning",
+                            field=None,
+                            message=f"Low OCR confidence and vision image rendering failed: {exc}",
                         )
                     )
             else:
-                extra_issues.append(
-                    (
-                        "LOW_OCR_CONFIDENCE",
-                        "warning",
-                        "Low OCR confidence; per-job Gemini vision fallback limit reached.",
+                extra_findings.append(
+                    ValidationFinding(
+                        code="LOW_OCR_CONFIDENCE",
+                        severity="warning",
+                        field=None,
+                        message="Low OCR confidence; per-job Gemini vision fallback limit reached.",
                     )
+                )
+                log_processing_event(
+                    session,
+                    source_file_id=source_file.id,
+                    job_id=job.id,
+                    event_type="vision_budget_exhausted",
+                    level="warning",
+                    stage="extract",
+                    message=(
+                        f"Segment {seg.segment_index} skipped vision fallback because "
+                        f"VISION_MAX_PAGES_PER_JOB ({settings.vision_max_pages_per_job}) was reached."
+                    ),
+                    details={"segment_index": seg.segment_index, "reason": "low_ocr_confidence"},
                 )
 
         try:
@@ -676,6 +841,7 @@ def process_document(
                 job,
                 code="EXTRACTION_TRANSIENT_ERROR",
                 message=str(exc),
+                stage="extract",
             )
             raise
         except ExtractionClientError as exc:
@@ -685,7 +851,7 @@ def process_document(
                 seg.segment_index,
                 exc,
             )
-            _persist_failed_record(
+            failed_rec = _persist_failed_record(
                 session,
                 source_file,
                 segment_index=seg.segment_index,
@@ -695,13 +861,140 @@ def process_document(
                 page_start=seg.page_start,
                 page_end=seg.page_end,
             )
+            log_processing_event(
+                session,
+                source_file_id=source_file.id,
+                job_id=job.id,
+                record_id=failed_rec.id,
+                event_type="extraction_failed",
+                level="error",
+                stage="extract",
+                message=f"Segment {seg.segment_index} failed extraction: {exc}",
+                details={"segment_index": seg.segment_index},
+            )
             failed_segments += 1
             session.commit()
             continue
         finally:
             images.clear()
 
-        _persist_extracted_record(
+        # Capped vision fallback when an OCR page extracted via text is missing a required field
+        ocr_page_numbers = [
+            p.page_number for p in seg.pages if p.extraction_method == "ocr_tesseract"
+        ]
+        if extraction_mode == "gemini_text" and ocr_page_numbers:
+            missing_req = get_missing_required_fields(extracted)
+            if missing_req:
+                remaining_budget = settings.vision_max_pages_per_job - vision_pages_used
+                if remaining_budget > 0:
+                    target_pages = ocr_page_numbers[
+                        : min(settings.vision_max_pages_per_invoice, remaining_budget)
+                    ]
+                    retry_images: list[tuple[bytes, str]] = []
+                    try:
+                        retry_images = _render_pages_for_vision(
+                            stored_path,
+                            source_file.source_kind,
+                            target_pages,
+                            settings.ocr_render_dpi,
+                        )
+                        if retry_images:
+                            vision_pages_used += len(retry_images)
+                            log_processing_event(
+                                session,
+                                source_file_id=source_file.id,
+                                job_id=job.id,
+                                event_type="vision_fallback_missing_field",
+                                level="info",
+                                stage="extract",
+                                message=(
+                                    f"Segment {seg.segment_index} missing required field(s) "
+                                    f"{missing_req} from OCR text; retrying with Gemini vision "
+                                    f"on page(s) {target_pages}."
+                                ),
+                                details={
+                                    "segment_index": seg.segment_index,
+                                    "missing_fields": missing_req,
+                                    "pages": target_pages,
+                                },
+                            )
+                            extracted = extract_document(
+                                seg.combined_text,
+                                client=client,
+                                prompt_path=prompt_path,
+                                images=retry_images,
+                            )
+                            llm_calls += 1
+                            extraction_mode = "gemini_vision"
+                    except TransientExtractionError as exc:
+                        logger.error(
+                            "Transient Gemini failure during missing-field vision fallback for %s: %s",
+                            source_file.id,
+                            exc,
+                        )
+                        _fail_file_and_job(
+                            session,
+                            source_file,
+                            job,
+                            code="EXTRACTION_TRANSIENT_ERROR",
+                            message=str(exc),
+                            stage="extract",
+                        )
+                        raise
+                    except Exception as exc:
+                        logger.warning(
+                            "Missing-field vision fallback failed for %s segment %d: %s",
+                            source_file.id,
+                            seg.segment_index,
+                            exc,
+                        )
+                        log_processing_event(
+                            session,
+                            source_file_id=source_file.id,
+                            job_id=job.id,
+                            event_type="vision_fallback_failed",
+                            level="warning",
+                            stage="extract",
+                            message=(
+                                f"Segment {seg.segment_index} vision fallback for missing "
+                                f"field(s) {missing_req} failed: {exc}"
+                            ),
+                            details={"segment_index": seg.segment_index, "missing_fields": missing_req},
+                        )
+                    finally:
+                        retry_images.clear()
+                else:
+                    log_processing_event(
+                        session,
+                        source_file_id=source_file.id,
+                        job_id=job.id,
+                        event_type="vision_budget_exhausted",
+                        level="warning",
+                        stage="extract",
+                        message=(
+                            f"Segment {seg.segment_index} missing required field(s) {missing_req} "
+                            f"from OCR page(s) but VISION_MAX_PAGES_PER_JOB "
+                            f"({settings.vision_max_pages_per_job}) was reached."
+                        ),
+                        details={
+                            "segment_index": seg.segment_index,
+                            "missing_fields": missing_req,
+                        },
+                    )
+                    if not any(f.code == "LOW_OCR_CONFIDENCE" for f in extra_findings):
+                        extra_findings.append(
+                            ValidationFinding(
+                                code="LOW_OCR_CONFIDENCE",
+                                severity="warning",
+                                field=missing_req[0],
+                                message=(
+                                    f"Missing required field(s) ({', '.join(missing_req)}) from OCR text; "
+                                    "per-job Gemini vision fallback limit reached."
+                                ),
+                            )
+                        )
+
+        rec = _persist_extracted_record(
             session,
             source_file,
             segment_index=seg.segment_index,
@@ -710,13 +1003,15 @@ def process_document(
             raw_text=seg.combined_text,
             page_start=seg.page_start,
             page_end=seg.page_end,
-            extra_issues=extra_issues,
         )
+        if extra_findings:
+            extra_issues_by_record[rec.id] = extra_findings
+        if extracted.bad_numeric_fields:
+            bad_numeric_by_record[rec.id] = dict(extracted.bad_numeric_fields)
         succeeded_segments += 1
         session.commit()
 
     extract_ms = int((time.monotonic() - extract_start) * 1000)
-    total_ms = int((time.monotonic() - started) * 1000)
 
     if succeeded_segments == 0 and failed_segments > 0:
         return _fail_file_and_job(
@@ -725,7 +1020,25 @@ def process_document(
             job,
             code="EXTRACTION_FAILED",
             message="All document segments failed extraction.",
+            stage="extract",
         )
+
+    # Stage 4: Pure validation, duplicate detection, and cross-checking
+    source_file.status = "validating"
+    job.stage = "validate"
+    session.commit()
+
+    validate_start = time.monotonic()
+    val_metrics = validate_and_crosscheck_source_file(
+        session,
+        source_file,
+        job_id=job.id,
+        extra_issues_by_record=extra_issues_by_record,
+        bad_numeric_by_record=bad_numeric_by_record,
+        today=today,
+    )
+    validate_ms = int((time.monotonic() - validate_start) * 1000)
+    total_ms = int((time.monotonic() - started) * 1000)
 
     source_file.status = "partial_failed" if failed_segments > 0 else "completed"
     source_file.error_code = None
@@ -742,13 +1055,28 @@ def process_document(
         "llm_calls": llm_calls,
         "parse_ms": parse_ms,
         "extract_ms": extract_ms,
+        "validate_ms": validate_ms,
         "total_ms": total_ms,
+        **val_metrics,
     }
     job.finished_at = _utcnow()
+    log_processing_event(
+        session,
+        source_file_id=source_file.id,
+        job_id=job.id,
+        event_type="job_completed",
+        level="info",
+        stage="done",
+        message=(
+            f"Completed '{source_file.original_filename}' ({source_file.status}) "
+            f"in {total_ms}ms."
+        ),
+        details=job.metrics_json,
+    )
     session.commit()
 
     logger.info(
-        "Completed document %s (%s) in %dms (segments=%d, ocr=%d, vision=%d, llm=%d)",
+        "Completed document %s (%s) in %dms (segments=%d, ocr=%d, vision=%d, llm=%d, errors=%d)",
         source_file.id,
         source_file.original_filename,
         total_ms,
@@ -756,6 +1084,7 @@ def process_document(
         ocr_pages,
         vision_pages_used,
         llm_calls,
+        val_metrics["errors"],
     )
     return source_file
 

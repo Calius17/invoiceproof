@@ -1,0 +1,73 @@
+"""Pure validation, duplicate detection, and cross-checking package."""
+
+from app.validation.crosscheck import (
+    compare_records,
+    crosscheck_findings_to_issues,
+    crosscheck_pdf_to_pdf,
+    crosscheck_pdf_to_spreadsheets,
+    crosscheck_records,
+)
+from app.validation.duplicates import (
+    check_duplicate_invoices,
+    check_likely_duplicates,
+    invoice_numbers_match,
+    numeric_core,
+    supplier_compatible,
+)
+from app.validation.rules import (
+    DEFAULT_MATH_TOLERANCE,
+    INVOICE_REQUIRED_FIELDS,
+    RECEIPT_REQUIRED_FIELDS,
+    SERIOUS_WARNING_CODES,
+    check_bad_numbers,
+    check_invoice_date,
+    check_line_item_math,
+    check_line_sum_equals_subtotal,
+    check_missing_required_fields,
+    check_total_math,
+    check_values_in_source_text,
+    determine_needs_review,
+    get_missing_required_fields,
+    get_required_fields,
+    validate_record,
+)
+from app.validation.types import (
+    CrossCheckFinding,
+    CrossCheckReport,
+    LineItemSnapshot,
+    RecordSnapshot,
+    ValidationFinding,
+)
+
+__all__ = [
+    "CrossCheckFinding",
+    "CrossCheckReport",
+    "DEFAULT_MATH_TOLERANCE",
+    "INVOICE_REQUIRED_FIELDS",
+    "LineItemSnapshot",
+    "RECEIPT_REQUIRED_FIELDS",
+    "RecordSnapshot",
+    "SERIOUS_WARNING_CODES",
+    "ValidationFinding",
+    "check_bad_numbers",
+    "check_duplicate_invoices",
+    "check_invoice_date",
+    "check_likely_duplicates",
+    "check_line_item_math",
+    "check_line_sum_equals_subtotal",
+    "check_missing_required_fields",
+    "check_total_math",
+    "check_values_in_source_text",
+    "compare_records",
+    "crosscheck_findings_to_issues",
+    "crosscheck_pdf_to_pdf",
+    "crosscheck_pdf_to_spreadsheets",
+    "crosscheck_records",
+    "determine_needs_review",
+    "get_missing_required_fields",
+    "get_required_fields",
+    "invoice_numbers_match",
+    "numeric_core",
+    "supplier_compatible",
+    "validate_record",
+]

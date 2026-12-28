@@ -14,6 +14,26 @@ from app.schemas import ExtractedDocument, ExtractedLineItem, LLMExtractionResul
 DOCUMENT_TAG_RE = re.compile(r"</?\s*document\s*>", flags=re.IGNORECASE)
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CURRENCY_CODE_RE = re.compile(r"^[A-Z]{3}$")
+ISO_4217_CURRENCIES: frozenset[str] = frozenset(
+    {
+        "AED", "AFN", "ALL", "AMD", "ANG", "AOA", "ARS", "AUD", "AWG", "AZN",
+        "BAM", "BBD", "BDT", "BGN", "BHD", "BIF", "BMD", "BND", "BOB", "BRL",
+        "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF", "CHF", "CLP", "CNY",
+        "COP", "CRC", "CUP", "CVE", "CZK", "DJF", "DKK", "DOP", "DZD", "EGP",
+        "ERN", "ETB", "EUR", "FJD", "FKP", "GBP", "GEL", "GHS", "GIP", "GMD",
+        "GNF", "GTQ", "GYD", "HKD", "HNL", "HTG", "HUF", "IDR", "ILS", "INR",
+        "IQD", "IRR", "ISK", "JMD", "JOD", "JPY", "KES", "KGS", "KHR", "KMF",
+        "KPW", "KRW", "KWD", "KYD", "KZT", "LAK", "LBP", "LKR", "LRD", "LSL",
+        "LYD", "MAD", "MDL", "MGA", "MKD", "MMK", "MNT", "MOP", "MRU", "MUR",
+        "MVR", "MWK", "MXN", "MYR", "MZN", "NAD", "NGN", "NIO", "NOK", "NPR",
+        "NZD", "OMR", "PAB", "PEN", "PGK", "PHP", "PKR", "PLN", "PYG", "QAR",
+        "RON", "RSD", "RUB", "RWF", "SAR", "SBD", "SCR", "SDG", "SEK", "SGD",
+        "SHP", "SLE", "SOS", "SRD", "SSP", "STN", "SYP", "SZL", "THB", "TJS",
+        "TMT", "TND", "TOP", "TRY", "TTD", "TWD", "TZS", "UAH", "UGX", "USD",
+        "UYU", "UZS", "VES", "VND", "VUV", "WST", "XAF", "XCD", "XOF", "XPF",
+        "YER", "ZAR", "ZMW", "ZWL",
+    }
+)
 CORP_SUFFIX_RE = re.compile(
     r"\b(?:inc|llc|ltd|limited|corp|corporation|co|company|plc|gmbh)\b",
     flags=re.IGNORECASE,
@@ -78,10 +98,11 @@ def parse_iso_date(raw: str | None) -> date | None:
 
 
 def normalize_currency(raw: str | None) -> str | None:
+    """Return canonical ISO 4217 3-letter currency code, or None if invalid/unknown."""
     if not raw:
         return None
     cleaned = raw.strip().upper()
-    if CURRENCY_CODE_RE.match(cleaned):
+    if CURRENCY_CODE_RE.match(cleaned) and cleaned in ISO_4217_CURRENCIES:
         return cleaned
     return None
 
@@ -118,11 +139,15 @@ def _clean_text(raw: str | None) -> str | None:
 def coerce_llm_result(raw: LLMExtractionResult) -> ExtractedDocument:
     """Convert raw LLM strings into typed Decimal/date values without doing math."""
     uncertain = list(dict.fromkeys(field.strip() for field in raw.uncertain_fields if field.strip()))
+    bad_numeric: dict[str, str] = {}
 
     def parse_money_field(field_name: str, val: str | None) -> Decimal | None:
         parsed, ok = parse_decimal(val)
-        if not ok and field_name not in uncertain:
-            uncertain.append(field_name)
+        if not ok:
+            if field_name not in uncertain:
+                uncertain.append(field_name)
+            if val is not None:
+                bad_numeric[field_name] = val.strip()
         return parsed
 
     subtotal = parse_money_field("subtotal", raw.subtotal)
@@ -136,6 +161,12 @@ def coerce_llm_result(raw: LLMExtractionResult) -> ExtractedDocument:
         qty, qty_ok = parse_decimal(item.quantity)
         unit_price, up_ok = parse_decimal(item.unit_price)
         amount, amt_ok = parse_decimal(item.amount)
+        if not qty_ok and item.quantity is not None:
+            bad_numeric[f"line_items[{idx}].quantity"] = item.quantity.strip()
+        if not up_ok and item.unit_price is not None:
+            bad_numeric[f"line_items[{idx}].unit_price"] = item.unit_price.strip()
+        if not amt_ok and item.amount is not None:
+            bad_numeric[f"line_items[{idx}].amount"] = item.amount.strip()
         if not (qty_ok and up_ok and amt_ok):
             tag = f"line_items[{idx}]"
             if tag not in uncertain:
@@ -163,7 +194,7 @@ def coerce_llm_result(raw: LLMExtractionResult) -> ExtractedDocument:
         document_type=raw.document_type,
         invoice_number=_clean_text(raw.invoice_number),
         invoice_date=parsed_date,
-        invoice_date_raw=_clean_text(raw.invoice_date_raw),
+        invoice_date_raw=_clean_text(raw.invoice_date_raw) or (_clean_text(raw.invoice_date) if parsed_date is None else None),
         supplier_name=_clean_text(raw.supplier_name),
         customer_name=_clean_text(raw.customer_name),
         currency=normalize_currency(raw.currency),
@@ -175,6 +206,7 @@ def coerce_llm_result(raw: LLMExtractionResult) -> ExtractedDocument:
         line_items=line_items,
         evidence=evidence,
         uncertain_fields=uncertain,
+        bad_numeric_fields=bad_numeric,
     )
 
 

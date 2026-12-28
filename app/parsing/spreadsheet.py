@@ -390,12 +390,16 @@ def _parse_ledger_sheet(
         doc_type = "receipt" if "receipt" in doc_type_raw else "invoice"
 
         uncertain: list[str] = []
+        bad_numeric: dict[str, str] = {}
 
         def parse_money(fname: str) -> Decimal | None:
             raw = get_val(cells, fname)
             val, ok = parse_decimal(raw)
-            if not ok and fname not in uncertain:
-                uncertain.append(fname)
+            if not ok:
+                if fname not in uncertain:
+                    uncertain.append(fname)
+                if raw is not None:
+                    bad_numeric[fname] = raw.strip()
             return val
 
         subtotal = parse_money("subtotal")
@@ -415,9 +419,18 @@ def _parse_ledger_sheet(
         line_item: ExtractedLineItem | None = None
         if has_line_cols:
             desc = get_val(cells, "description")
-            qty, _ = parse_decimal(get_val(cells, "quantity"))
-            up, _ = parse_decimal(get_val(cells, "unit_price"))
-            amt, _ = parse_decimal(get_val(cells, "amount"))
+            raw_qty = get_val(cells, "quantity")
+            raw_up = get_val(cells, "unit_price")
+            raw_amt = get_val(cells, "amount")
+            qty, qty_ok = parse_decimal(raw_qty)
+            up, up_ok = parse_decimal(raw_up)
+            amt, amt_ok = parse_decimal(raw_amt)
+            if not qty_ok and raw_qty is not None:
+                bad_numeric["quantity"] = raw_qty.strip()
+            if not up_ok and raw_up is not None:
+                bad_numeric["unit_price"] = raw_up.strip()
+            if not amt_ok and raw_amt is not None:
+                bad_numeric["amount"] = raw_amt.strip()
             if any(x is not None for x in (desc, qty, up, amt)):
                 line_item = ExtractedLineItem(
                     description=desc,
@@ -436,6 +449,7 @@ def _parse_ledger_sheet(
             if line_item is not None:
                 entry["line_items"].append(line_item)
             entry["raw_texts"].append(row_text)
+            entry["bad_numeric_fields"].update(bad_numeric)
         else:
             entry = {
                 "row_number": row_num,
@@ -453,6 +467,7 @@ def _parse_ledger_sheet(
                 "total": total,
                 "line_items": [line_item] if line_item is not None else [],
                 "uncertain_fields": uncertain,
+                "bad_numeric_fields": bad_numeric,
                 "raw_texts": [row_text],
             }
             if group_key is not None:
@@ -491,6 +506,7 @@ def _parse_ledger_sheet(
             line_items=entry["line_items"],
             evidence=evidence,
             uncertain_fields=entry["uncertain_fields"],
+            bad_numeric_fields=entry["bad_numeric_fields"],
         )
         records.append(
             ParsedSpreadsheetRecord(
