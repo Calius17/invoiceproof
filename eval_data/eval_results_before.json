@@ -1,0 +1,3446 @@
+{
+  "synthetic_data": true,
+  "gemini_model": "gemini-3.5-flash-lite",
+  "gemini_vision_model": "gemini-3.5-flash-lite",
+  "request_delay_seconds": 4.5,
+  "quota_stopped": false,
+  "quota_error": null,
+  "files_attempted": 42,
+  "files_in_manifest": 42,
+  "api_calls_made": 24,
+  "cache_hits": 14,
+  "valid_files": {
+    "total": 37,
+    "succeeded": 37,
+    "failed": 0,
+    "success_rate_pct": 100.0,
+    "failure_rate_pct": 0.0
+  },
+  "corrupt_files": {
+    "total": 5,
+    "caught": 5,
+    "catch_rate_pct": 100.0
+  },
+  "overall_field_accuracy": {
+    "correct": 525,
+    "total": 528,
+    "accuracy_pct": 99.43
+  },
+  "field_accuracy": {
+    "document_type": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "invoice_number": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "invoice_date": {
+      "correct": 47,
+      "total": 48,
+      "accuracy_pct": 97.92
+    },
+    "supplier_name": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "customer_name": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "currency": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "subtotal": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "tax": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "discount": {
+      "correct": 46,
+      "total": 48,
+      "accuracy_pct": 95.83
+    },
+    "shipping": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    },
+    "total": {
+      "correct": 48,
+      "total": 48,
+      "accuracy_pct": 100.0
+    }
+  },
+  "line_items": {
+    "tp": 101,
+    "fp": 0,
+    "fn": 0,
+    "precision_pct": 100.0,
+    "recall_pct": 100.0,
+    "f1_pct": 100.0
+  },
+  "error_detection": {
+    "BAD_NUMBER": {
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    "CROSSCHECK_MISMATCH": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 0
+    },
+    "DUPLICATE_INVOICE": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 0
+    },
+    "FUTURE_DATE": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "IMPOSSIBLE_DATE": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 1
+    },
+    "LINE_ITEM_MATH_MISMATCH": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    "LINE_SUM_MISMATCH": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    "MISSING_REQUIRED_FIELD": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0
+    },
+    "TOTAL_MATH_MISMATCH": {
+      "tp": 4,
+      "fp": 2,
+      "fn": 0
+    },
+    "VALUE_NOT_IN_SOURCE": {
+      "tp": 0,
+      "fp": 9,
+      "fn": 0
+    }
+  },
+  "latency_ms": {
+    "count": 37,
+    "median_ms": 2139.06,
+    "p95_ms": 11088.43,
+    "min_ms": 156.77,
+    "max_ms": 18890.93,
+    "by_category": {
+      "digital_pdf_clean": {
+        "count": 15,
+        "median_ms": 180.14,
+        "p95_ms": 5932.57
+      },
+      "multi_invoice_pdf": {
+        "count": 1,
+        "median_ms": 18890.93,
+        "p95_ms": 18890.93
+      },
+      "planted_error": {
+        "count": 8,
+        "median_ms": 3124.25,
+        "p95_ms": 8904.51
+      },
+      "poor_image": {
+        "count": 9,
+        "median_ms": 6633.33,
+        "p95_ms": 10886.09
+      },
+      "spreadsheet_csv": {
+        "count": 1,
+        "median_ms": 156.77,
+        "p95_ms": 156.77
+      },
+      "spreadsheet_template": {
+        "count": 1,
+        "median_ms": 4227.77,
+        "p95_ms": 4227.77
+      },
+      "spreadsheet_xls": {
+        "count": 1,
+        "median_ms": 161.71,
+        "p95_ms": 161.71
+      },
+      "spreadsheet_xlsx": {
+        "count": 1,
+        "median_ms": 179.91,
+        "p95_ms": 179.91
+      }
+    }
+  },
+  "files": [
+    {
+      "filename": "01_inv_classic_usd.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 205.16,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 120,
+        "extract_ms": 12,
+        "validate_ms": 14,
+        "embed_ms": 5,
+        "total_ms": 166,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1001",
+          "invoice_date": "2026-09-02",
+          "invoice_date_raw": "2026-09-02",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "USD",
+          "subtotal": "35680.00",
+          "tax": "3568.00",
+          "discount": null,
+          "shipping": null,
+          "total": "39248.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "LED desk lamp",
+              "quantity": "8",
+              "unit_price": "1450.00",
+              "amount": "11600.00"
+            },
+            {
+              "description": "Whiteboard marker set",
+              "quantity": "8",
+              "unit_price": "210.00",
+              "amount": "1680.00"
+            },
+            {
+              "description": "Laser toner cartridge",
+              "quantity": "7",
+              "unit_price": "3200.00",
+              "amount": "22400.00"
+            }
+          ],
+          "issue_codes": [
+            "DUPLICATE_INVOICE",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [
+            "duplicate"
+          ],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "02_inv_modern_eur.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 173.32,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 125,
+        "extract_ms": 8,
+        "validate_ms": 11,
+        "embed_ms": 3,
+        "total_ms": 166,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1002",
+          "invoice_date": "2026-09-08",
+          "invoice_date_raw": "2026-09-08",
+          "supplier_name": "Delta Medical Equipment Corp",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "EUR",
+          "subtotal": "51400.00",
+          "tax": "5140.00",
+          "discount": null,
+          "shipping": null,
+          "total": "56540.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "4",
+              "unit_price": "5500.00",
+              "amount": "22000.00"
+            },
+            {
+              "description": "USB-C docking station",
+              "quantity": "7",
+              "unit_price": "4200.00",
+              "amount": "29400.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "03_inv_detailed_gbp.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 196.85,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 158,
+        "extract_ms": 4,
+        "validate_ms": 12,
+        "embed_ms": 3,
+        "total_ms": 189,
+        "validated_records": 1,
+        "errors": 2,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1003",
+          "invoice_date": "2026-09-14",
+          "invoice_date_raw": "2026-09-14",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "GBP",
+          "subtotal": "3510.00",
+          "tax": "351.00",
+          "discount": "-50.00",
+          "shipping": "35.00",
+          "total": "3846.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Safety goggles pair",
+              "quantity": "1",
+              "unit_price": "310.00",
+              "amount": "310.00"
+            },
+            {
+              "description": "Steel bolt kit M8",
+              "quantity": "5",
+              "unit_price": "640.00",
+              "amount": "3200.00"
+            }
+          ],
+          "issue_codes": [
+            "BAD_NUMBER",
+            "TOTAL_MATH_MISMATCH",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {
+            "discount": {
+              "expected": "50.00",
+              "actual": "-50.00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "filename": "04_inv_letter_bdt.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 180.14,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 140,
+        "extract_ms": 5,
+        "validate_ms": 11,
+        "embed_ms": 3,
+        "total_ms": 173,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1004",
+          "invoice_date": "2026-09-19",
+          "invoice_date_raw": "2026-09-19",
+          "supplier_name": "Greenleaf Packaging Co",
+          "customer_name": "Solstice Retail Group",
+          "currency": "BDT",
+          "subtotal": "2590.00",
+          "tax": "388.50",
+          "discount": null,
+          "shipping": null,
+          "total": "2978.50",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "LED desk lamp",
+              "quantity": "1",
+              "unit_price": "1450.00",
+              "amount": "1450.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "3",
+              "unit_price": "380.00",
+              "amount": "1140.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "05_inv_classic_cross_pdf.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 209.59,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 162,
+        "extract_ms": 5,
+        "validate_ms": 15,
+        "embed_ms": 5,
+        "total_ms": 201,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1005",
+          "invoice_date": "2026-09-25",
+          "invoice_date_raw": "2026-09-25",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "USD",
+          "subtotal": "2940.00",
+          "tax": "294.00",
+          "discount": null,
+          "shipping": null,
+          "total": "3234.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Surgical gloves box",
+              "quantity": "1",
+              "unit_price": "380.00",
+              "amount": "380.00"
+            },
+            {
+              "description": "Hand sanitizer 1L",
+              "quantity": "8",
+              "unit_price": "320.00",
+              "amount": "2560.00"
+            }
+          ],
+          "issue_codes": [
+            "CROSSCHECK_MISMATCH"
+          ],
+          "crosscheck_outcomes": [
+            "discrepancy"
+          ],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "06_inv_modern_bdt.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 174.97,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 142,
+        "extract_ms": 3,
+        "validate_ms": 10,
+        "embed_ms": 2,
+        "total_ms": 169,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1006",
+          "invoice_date": "2026-10-03",
+          "invoice_date_raw": "2026-10-03",
+          "supplier_name": "Northbridge Freight Logistics",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "BDT",
+          "subtotal": "2490.00",
+          "tax": "373.50",
+          "discount": null,
+          "shipping": null,
+          "total": "2863.50",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Surgical gloves box",
+              "quantity": "3",
+              "unit_price": "380.00",
+              "amount": "1140.00"
+            },
+            {
+              "description": "A4 paper ream",
+              "quantity": "3",
+              "unit_price": "450.00",
+              "amount": "1350.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "07_inv_detailed_usd.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 172.61,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 129,
+        "extract_ms": 7,
+        "validate_ms": 13,
+        "embed_ms": 2,
+        "total_ms": 167,
+        "validated_records": 1,
+        "errors": 2,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1007",
+          "invoice_date": "2026-10-11",
+          "invoice_date_raw": "2026-10-11",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "7630.00",
+          "tax": "763.00",
+          "discount": "-25.00",
+          "shipping": "40.00",
+          "total": "8408.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "LED desk lamp",
+              "quantity": "5",
+              "unit_price": "1450.00",
+              "amount": "7250.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "1",
+              "unit_price": "380.00",
+              "amount": "380.00"
+            }
+          ],
+          "issue_codes": [
+            "BAD_NUMBER",
+            "TOTAL_MATH_MISMATCH",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {
+            "discount": {
+              "expected": "25.00",
+              "actual": "-25.00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "filename": "08_inv_classic_eur.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 191.03,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 156,
+        "extract_ms": 4,
+        "validate_ms": 12,
+        "embed_ms": 3,
+        "total_ms": 186,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1008",
+          "invoice_date": "2026-10-16",
+          "invoice_date_raw": "2026-10-16",
+          "supplier_name": "Delta Medical Equipment Corp",
+          "customer_name": "Solstice Retail Group",
+          "currency": "EUR",
+          "subtotal": "4930.00",
+          "tax": "986.00",
+          "discount": null,
+          "shipping": null,
+          "total": "5916.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Steel bolt kit M8",
+              "quantity": "1",
+              "unit_price": "640.00",
+              "amount": "640.00"
+            },
+            {
+              "description": "Cat6 Ethernet cable 10m",
+              "quantity": "5",
+              "unit_price": "250.00",
+              "amount": "1250.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "8",
+              "unit_price": "380.00",
+              "amount": "3040.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "09_receipt_clean_no_num.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 160.99,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 126,
+        "extract_ms": 3,
+        "validate_ms": 14,
+        "embed_ms": 2,
+        "total_ms": 156,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "receipt",
+          "invoice_number": null,
+          "invoice_date": "2026-10-18",
+          "invoice_date_raw": "2026-10-18",
+          "supplier_name": "Cornerstone Mart",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "178.85",
+          "tax": "17.88",
+          "discount": null,
+          "shipping": null,
+          "total": "196.73",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Espresso latte",
+              "quantity": "5",
+              "unit_price": "5.50",
+              "amount": "27.50"
+            },
+            {
+              "description": "Printer ink refill",
+              "quantity": "6",
+              "unit_price": "24.50",
+              "amount": "147.00"
+            },
+            {
+              "description": "Diesel fuel liter",
+              "quantity": "3",
+              "unit_price": "1.45",
+              "amount": "4.35"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "10_receipt_clean_with_num.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 160.3,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 127,
+        "extract_ms": 4,
+        "validate_ms": 14,
+        "embed_ms": 2,
+        "total_ms": 155,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "receipt",
+          "invoice_number": "RCP-2001",
+          "invoice_date": "2026-10-21",
+          "invoice_date_raw": "2026-10-21",
+          "supplier_name": "Metro Fuel & Auto",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "238.00",
+          "tax": "23.80",
+          "discount": null,
+          "shipping": null,
+          "total": "261.80",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Espresso latte",
+              "quantity": "7",
+              "unit_price": "5.50",
+              "amount": "38.50"
+            },
+            {
+              "description": "Printer ink refill",
+              "quantity": "3",
+              "unit_price": "24.50",
+              "amount": "73.50"
+            },
+            {
+              "description": "Daily parking pass",
+              "quantity": "7",
+              "unit_price": "18.00",
+              "amount": "126.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "11_receipt_modern_gbp.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 176.67,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 138,
+        "extract_ms": 4,
+        "validate_ms": 17,
+        "embed_ms": 2,
+        "total_ms": 171,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "receipt",
+          "invoice_number": null,
+          "invoice_date": "2026-10-25",
+          "invoice_date_raw": "2026-10-25",
+          "supplier_name": "City Roast Coffee",
+          "customer_name": null,
+          "currency": "GBP",
+          "subtotal": "50.10",
+          "tax": "5.01",
+          "discount": null,
+          "shipping": null,
+          "total": "55.11",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "First aid bandage roll",
+              "quantity": "4",
+              "unit_price": "6.40",
+              "amount": "25.60"
+            },
+            {
+              "description": "Printer ink refill",
+              "quantity": "1",
+              "unit_price": "24.50",
+              "amount": "24.50"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "12_inv_letter_usd.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 160.42,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 123,
+        "extract_ms": 3,
+        "validate_ms": 18,
+        "embed_ms": 2,
+        "total_ms": 155,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1012",
+          "invoice_date": "2026-10-29",
+          "invoice_date_raw": "2026-10-29",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "USD",
+          "subtotal": "25750.00",
+          "tax": "2575.00",
+          "discount": null,
+          "shipping": null,
+          "total": "28325.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Thermal label roll",
+              "quantity": "6",
+              "unit_price": "180.00",
+              "amount": "1080.00"
+            },
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "4",
+              "unit_price": "5500.00",
+              "amount": "22000.00"
+            },
+            {
+              "description": "A4 paper ream",
+              "quantity": "5",
+              "unit_price": "450.00",
+              "amount": "2250.00"
+            },
+            {
+              "description": "Shipping carton large",
+              "quantity": "3",
+              "unit_price": "140.00",
+              "amount": "420.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "13_err_total_mismatch.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "TOTAL_MATH_MISMATCH"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 213.35,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 166,
+        "extract_ms": 4,
+        "validate_ms": 23,
+        "embed_ms": 2,
+        "total_ms": 208,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E2001",
+          "invoice_date": "2026-11-01",
+          "invoice_date_raw": "2026-11-01",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "32140.00",
+          "tax": "3214.00",
+          "discount": null,
+          "shipping": null,
+          "total": "35429.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Packing tape 6-pack",
+              "quantity": "1",
+              "unit_price": "290.00",
+              "amount": "290.00"
+            },
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "5",
+              "unit_price": "5500.00",
+              "amount": "27500.00"
+            },
+            {
+              "description": "LED desk lamp",
+              "quantity": "3",
+              "unit_price": "1450.00",
+              "amount": "4350.00"
+            }
+          ],
+          "issue_codes": [
+            "TOTAL_MATH_MISMATCH",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "14_err_line_item_math.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "LINE_ITEM_MATH_MISMATCH"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 177.84,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 135,
+        "extract_ms": 3,
+        "validate_ms": 21,
+        "embed_ms": 2,
+        "total_ms": 172,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E2002",
+          "invoice_date": "2026-11-02",
+          "invoice_date_raw": "2026-11-02",
+          "supplier_name": "Delta Medical Equipment Corp",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "USD",
+          "subtotal": "19690.00",
+          "tax": "1969.00",
+          "discount": null,
+          "shipping": null,
+          "total": "21659.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Thermal label roll",
+              "quantity": "7",
+              "unit_price": "180.00",
+              "amount": "1260.00"
+            },
+            {
+              "description": "USB-C docking station",
+              "quantity": "4",
+              "unit_price": "4200.00",
+              "amount": "16830.00"
+            },
+            {
+              "description": "Hand sanitizer 1L",
+              "quantity": "5",
+              "unit_price": "320.00",
+              "amount": "1600.00"
+            }
+          ],
+          "issue_codes": [
+            "LINE_ITEM_MATH_MISMATCH",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "15_err_line_sum_mismatch.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "LINE_SUM_MISMATCH"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 2139.06,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 121,
+        "extract_ms": 1976,
+        "validate_ms": 23,
+        "embed_ms": 2,
+        "total_ms": 2134,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E2003",
+          "invoice_date": "2026-11-04",
+          "invoice_date_raw": "2026-11-04",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "EUR",
+          "subtotal": "2060.00",
+          "tax": "206.00",
+          "discount": null,
+          "shipping": null,
+          "total": "2266.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Thermal label roll",
+              "quantity": "1",
+              "unit_price": "180.00",
+              "amount": "180.00"
+            },
+            {
+              "description": "Hand sanitizer 1L",
+              "quantity": "2",
+              "unit_price": "320.00",
+              "amount": "640.00"
+            },
+            {
+              "description": "Shipping carton large",
+              "quantity": "8",
+              "unit_price": "140.00",
+              "amount": "1120.00"
+            }
+          ],
+          "issue_codes": [
+            "LINE_SUM_MISMATCH",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "16_err_missing_inv_num.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 4109.44,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 126,
+        "extract_ms": 3942,
+        "validate_ms": 25,
+        "embed_ms": 2,
+        "total_ms": 4105,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": null,
+          "invoice_date": "2026-11-06",
+          "invoice_date_raw": "2026-11-06",
+          "supplier_name": "Greenleaf Packaging Co",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "11100.00",
+          "tax": "1110.00",
+          "discount": null,
+          "shipping": null,
+          "total": "12210.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "1",
+              "unit_price": "5500.00",
+              "amount": "5500.00"
+            },
+            {
+              "description": "Cat6 Ethernet cable 10m",
+              "quantity": "5",
+              "unit_price": "250.00",
+              "amount": "1250.00"
+            },
+            {
+              "description": "LED desk lamp",
+              "quantity": "3",
+              "unit_price": "1450.00",
+              "amount": "4350.00"
+            }
+          ],
+          "issue_codes": [
+            "MISSING_REQUIRED_FIELD",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "17_err_missing_customer.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "MISSING_REQUIRED_FIELD"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 4770.54,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 125,
+        "extract_ms": 4599,
+        "validate_ms": 28,
+        "embed_ms": 2,
+        "total_ms": 4765,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E2005",
+          "invoice_date": "2026-11-07",
+          "invoice_date_raw": "2026-11-07",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "3450.00",
+          "tax": "345.00",
+          "discount": null,
+          "shipping": null,
+          "total": "3795.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Thermal label roll",
+              "quantity": "6",
+              "unit_price": "180.00",
+              "amount": "1080.00"
+            },
+            {
+              "description": "Cat6 Ethernet cable 10m",
+              "quantity": "6",
+              "unit_price": "250.00",
+              "amount": "1500.00"
+            },
+            {
+              "description": "Packing tape 6-pack",
+              "quantity": "3",
+              "unit_price": "290.00",
+              "amount": "870.00"
+            }
+          ],
+          "issue_codes": [
+            "MISSING_REQUIRED_FIELD",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "18_err_future_date.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "FUTURE_DATE"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 5311.74,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 268,
+        "extract_ms": 4997,
+        "validate_ms": 30,
+        "embed_ms": 2,
+        "total_ms": 5307,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E2006",
+          "invoice_date": "2027-06-15",
+          "invoice_date_raw": "2027-06-15",
+          "supplier_name": "Northbridge Freight Logistics",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "USD",
+          "subtotal": "5290.00",
+          "tax": "529.00",
+          "discount": null,
+          "shipping": null,
+          "total": "5819.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "LED desk lamp",
+              "quantity": "1",
+              "unit_price": "1450.00",
+              "amount": "1450.00"
+            },
+            {
+              "description": "Steel bolt kit M8",
+              "quantity": "3",
+              "unit_price": "640.00",
+              "amount": "1920.00"
+            },
+            {
+              "description": "Hand sanitizer 1L",
+              "quantity": "6",
+              "unit_price": "320.00",
+              "amount": "1920.00"
+            }
+          ],
+          "issue_codes": [
+            "FUTURE_DATE",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "19_err_impossible_date.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "IMPOSSIBLE_DATE"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 10839.08,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 133,
+        "extract_ms": 10655,
+        "validate_ms": 32,
+        "embed_ms": 2,
+        "total_ms": 10834,
+        "validated_records": 1,
+        "errors": 2,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 0,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E2007",
+          "invoice_date": null,
+          "invoice_date_raw": "2026-02-30",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "USD",
+          "subtotal": "24050.00",
+          "tax": "2405.00",
+          "discount": null,
+          "shipping": null,
+          "total": "26455.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "USB-C docking station",
+              "quantity": "5",
+              "unit_price": "4200.00",
+              "amount": "21000.00"
+            },
+            {
+              "description": "Cat6 Ethernet cable 10m",
+              "quantity": "6",
+              "unit_price": "250.00",
+              "amount": "1500.00"
+            },
+            {
+              "description": "Safety goggles pair",
+              "quantity": "5",
+              "unit_price": "310.00",
+              "amount": "1550.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {
+            "invoice_date": {
+              "expected": "2026-02-30",
+              "actual": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "filename": "20_err_duplicate_invoice.pdf",
+      "category": "planted_error",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "DUPLICATE_INVOICE"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 1908.72,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 128,
+        "extract_ms": 1724,
+        "validate_ms": 38,
+        "embed_ms": 2,
+        "total_ms": 1903,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 0,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1001",
+          "invoice_date": "2026-09-02",
+          "invoice_date_raw": "2026-09-02",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "USD",
+          "subtotal": "35680.00",
+          "tax": "3568.00",
+          "discount": null,
+          "shipping": null,
+          "total": "39248.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "LED desk lamp",
+              "quantity": "8",
+              "unit_price": "1450.00",
+              "amount": "11600.00"
+            },
+            {
+              "description": "Whiteboard marker set",
+              "quantity": "8",
+              "unit_price": "210.00",
+              "amount": "1680.00"
+            },
+            {
+              "description": "Laser toner cartridge",
+              "quantity": "7",
+              "unit_price": "3200.00",
+              "amount": "22400.00"
+            }
+          ],
+          "issue_codes": [
+            "DUPLICATE_INVOICE",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [
+            "duplicate"
+          ],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "21_multi_invoices.pdf",
+      "category": "multi_invoice_pdf",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 4,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 4,
+      "elapsed_ms": 18890.93,
+      "job_metrics": {
+        "digital_pages": 5,
+        "ocr_pages": 1,
+        "vision_pages": 0,
+        "segments": 4,
+        "failed_segments": 0,
+        "llm_calls": 4,
+        "embedded_records": 4,
+        "parse_ms": 231,
+        "extract_ms": 18568,
+        "validate_ms": 71,
+        "embed_ms": 5,
+        "total_ms": 18885,
+        "validated_records": 4,
+        "errors": 0,
+        "warnings": 0,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "MI-3001",
+          "invoice_date": "2026-11-10",
+          "invoice_date_raw": "2026-11-10",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "10110.00",
+          "tax": "1011.00",
+          "discount": null,
+          "shipping": null,
+          "total": "11121.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Surgical gloves box",
+              "quantity": "4",
+              "unit_price": "380.00",
+              "amount": "1520.00"
+            },
+            {
+              "description": "Steel bolt kit M8",
+              "quantity": "1",
+              "unit_price": "640.00",
+              "amount": "640.00"
+            },
+            {
+              "description": "Laser toner cartridge",
+              "quantity": "2",
+              "unit_price": "3200.00",
+              "amount": "6400.00"
+            },
+            {
+              "description": "Safety goggles pair",
+              "quantity": "5",
+              "unit_price": "310.00",
+              "amount": "1550.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "receipt",
+          "invoice_number": "MI-3002",
+          "invoice_date": "2026-11-11",
+          "invoice_date_raw": "2026-11-11",
+          "supplier_name": "Lakeside Pharmacy",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "54.90",
+          "tax": "5.49",
+          "discount": null,
+          "shipping": null,
+          "total": "60.39",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "First aid bandage roll",
+              "quantity": "6",
+              "unit_price": "6.40",
+              "amount": "38.40"
+            },
+            {
+              "description": "Espresso latte",
+              "quantity": "3",
+              "unit_price": "5.50",
+              "amount": "16.50"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "MI-3003",
+          "invoice_date": "2026-11-12",
+          "invoice_date_raw": "2026-11-12",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "EUR",
+          "subtotal": "10680.00",
+          "tax": "1068.00",
+          "discount": null,
+          "shipping": null,
+          "total": "11748.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "USB-C docking station",
+              "quantity": "2",
+              "unit_price": "4200.00",
+              "amount": "8400.00"
+            },
+            {
+              "description": "Shipping carton large",
+              "quantity": "8",
+              "unit_price": "140.00",
+              "amount": "1120.00"
+            },
+            {
+              "description": "Packing tape 6-pack",
+              "quantity": "4",
+              "unit_price": "290.00",
+              "amount": "1160.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "MI-3004",
+          "invoice_date": "2026-11-13",
+          "invoice_date_raw": "2026-11-13",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "GBP",
+          "subtotal": "3760.00",
+          "tax": "376.00",
+          "discount": null,
+          "shipping": null,
+          "total": "4136.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Steel bolt kit M8",
+              "quantity": "5",
+              "unit_price": "640.00",
+              "amount": "3200.00"
+            },
+            {
+              "description": "Shipping carton large",
+              "quantity": "4",
+              "unit_price": "140.00",
+              "amount": "560.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "22_poor_receipt_rotated.jpg",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 6633.33,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 1354,
+        "extract_ms": 5189,
+        "validate_ms": 66,
+        "embed_ms": 3,
+        "total_ms": 6626,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 1,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "receipt",
+          "invoice_number": "RCP-4001",
+          "invoice_date": "2026-11-14",
+          "invoice_date_raw": "2026-11-14",
+          "supplier_name": "Express Print Shop",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "61.50",
+          "tax": "6.15",
+          "discount": null,
+          "shipping": null,
+          "total": "67.65",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Bottled water case",
+              "quantity": "1",
+              "unit_price": "12.50",
+              "amount": "12.50"
+            },
+            {
+              "description": "Printer ink refill",
+              "quantity": "2",
+              "unit_price": "24.50",
+              "amount": "49.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "23_poor_receipt_shadow.jpg",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 8283.4,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 1259,
+        "extract_ms": 6947,
+        "validate_ms": 56,
+        "embed_ms": 2,
+        "total_ms": 8276,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 2,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "receipt",
+          "invoice_number": null,
+          "invoice_date": "2026-11-15",
+          "invoice_date_raw": "2026-11-15",
+          "supplier_name": "Central Parking Garage",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "207.70",
+          "tax": "20.77",
+          "discount": null,
+          "shipping": null,
+          "total": "228.47",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Notebook spiral A5",
+              "quantity": "3",
+              "unit_price": "3.90",
+              "amount": "11.70"
+            },
+            {
+              "description": "Printer ink refill",
+              "quantity": "8",
+              "unit_price": "24.50",
+              "amount": "196.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "24_poor_inv_skewed.png",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 5860.97,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 1618,
+        "extract_ms": 4164,
+        "validate_ms": 60,
+        "embed_ms": 2,
+        "total_ms": 5855,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 3,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4003",
+          "invoice_date": "2026-11-16",
+          "invoice_date_raw": "2026-11-16",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "1520.00",
+          "tax": "152.00",
+          "discount": null,
+          "shipping": null,
+          "total": "1672.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Shipping carton large",
+              "quantity": "3",
+              "unit_price": "140.00",
+              "amount": "420.00"
+            },
+            {
+              "description": "Thermal label roll",
+              "quantity": "4",
+              "unit_price": "180.00",
+              "amount": "720.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "1",
+              "unit_price": "380.00",
+              "amount": "380.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "25_poor_inv_low_contrast.png",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 4449.48,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 485,
+        "extract_ms": 3865,
+        "validate_ms": 82,
+        "embed_ms": 2,
+        "total_ms": 4444,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 10,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4004",
+          "invoice_date": "2026-11-17",
+          "invoice_date_raw": "2026-11-17",
+          "supplier_name": "Delta Medical Equipment Corp",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "EUR",
+          "subtotal": "37540.00",
+          "tax": "3754.00",
+          "discount": null,
+          "shipping": null,
+          "total": "41294.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "USB-C docking station",
+              "quantity": "8",
+              "unit_price": "4200.00",
+              "amount": "33600.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "8",
+              "unit_price": "380.00",
+              "amount": "3040.00"
+            },
+            {
+              "description": "Thermal label roll",
+              "quantity": "5",
+              "unit_price": "180.00",
+              "amount": "900.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "26_poor_inv_wrong_total.png",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [
+        "TOTAL_MATH_MISMATCH"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 6749.66,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 1581,
+        "extract_ms": 5075,
+        "validate_ms": 72,
+        "embed_ms": 2,
+        "total_ms": 6743,
+        "validated_records": 1,
+        "errors": 1,
+        "warnings": 2,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4005",
+          "invoice_date": "2026-11-18",
+          "invoice_date_raw": "2026-11-18",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "USD",
+          "subtotal": "41490.00",
+          "tax": "4149.00",
+          "discount": null,
+          "shipping": null,
+          "total": "45679.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Safety goggles pair",
+              "quantity": "4",
+              "unit_price": "310.00",
+              "amount": "1240.00"
+            },
+            {
+              "description": "LED desk lamp",
+              "quantity": "5",
+              "unit_price": "1450.00",
+              "amount": "7250.00"
+            },
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "6",
+              "unit_price": "5500.00",
+              "amount": "33000.00"
+            }
+          ],
+          "issue_codes": [
+            "TOTAL_MATH_MISMATCH",
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "27_scanned_blurry.pdf",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 6296.89,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 2046,
+        "extract_ms": 4167,
+        "validate_ms": 67,
+        "embed_ms": 2,
+        "total_ms": 6292,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 6,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4006",
+          "invoice_date": "2026-11-19",
+          "invoice_date_raw": "2026-11-19",
+          "supplier_name": "Greenleaf Packaging Co",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "BDT",
+          "subtotal": "28280.00",
+          "tax": "4242.00",
+          "discount": null,
+          "shipping": null,
+          "total": "32522.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Laser toner cartridge",
+              "quantity": "6",
+              "unit_price": "3200.00",
+              "amount": "19200.00"
+            },
+            {
+              "description": "LED desk lamp",
+              "quantity": "6",
+              "unit_price": "1450.00",
+              "amount": "8700.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "1",
+              "unit_price": "380.00",
+              "amount": "380.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "28_scanned_noisy.pdf",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 9086.46,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 2434,
+        "extract_ms": 6565,
+        "validate_ms": 70,
+        "embed_ms": 2,
+        "total_ms": 9080,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 1,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4007",
+          "invoice_date": "2026-11-20",
+          "invoice_date_raw": "2026-11-20",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "12020.00",
+          "tax": "1202.00",
+          "discount": null,
+          "shipping": null,
+          "total": "13222.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Laser toner cartridge",
+              "quantity": "3",
+              "unit_price": "3200.00",
+              "amount": "9600.00"
+            },
+            {
+              "description": "Shipping carton large",
+              "quantity": "1",
+              "unit_price": "140.00",
+              "amount": "140.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "6",
+              "unit_price": "380.00",
+              "amount": "2280.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "29_single_scan.tiff",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 6288.64,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 1,
+        "vision_pages": 1,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 1607,
+        "extract_ms": 4587,
+        "validate_ms": 74,
+        "embed_ms": 2,
+        "total_ms": 6283,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 2,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4008",
+          "invoice_date": "2026-11-21",
+          "invoice_date_raw": "2026-11-21",
+          "supplier_name": "Northbridge Freight Logistics",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "GBP",
+          "subtotal": "3670.00",
+          "tax": "367.00",
+          "discount": null,
+          "shipping": null,
+          "total": "4037.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Thermal label roll",
+              "quantity": "6",
+              "unit_price": "180.00",
+              "amount": "1080.00"
+            },
+            {
+              "description": "Surgical gloves box",
+              "quantity": "3",
+              "unit_price": "380.00",
+              "amount": "1140.00"
+            },
+            {
+              "description": "LED desk lamp",
+              "quantity": "1",
+              "unit_price": "1450.00",
+              "amount": "1450.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "30_multiframe_scan.tiff",
+      "category": "poor_image",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 2,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 2,
+      "elapsed_ms": 12085.85,
+      "job_metrics": {
+        "digital_pages": 0,
+        "ocr_pages": 2,
+        "vision_pages": 2,
+        "segments": 2,
+        "failed_segments": 0,
+        "llm_calls": 2,
+        "embedded_records": 2,
+        "parse_ms": 3204,
+        "extract_ms": 8776,
+        "validate_ms": 82,
+        "embed_ms": 3,
+        "total_ms": 12078,
+        "validated_records": 2,
+        "errors": 0,
+        "warnings": 4,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 0,
+        "pdf_to_excel_discrepancies": 0,
+        "unmatched_docs": 0,
+        "unmatched_sheets": 0
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4009",
+          "invoice_date": "2026-11-22",
+          "invoice_date_raw": "2026-11-22",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "3930.00",
+          "tax": "393.00",
+          "discount": null,
+          "shipping": null,
+          "total": "4323.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Safety goggles pair",
+              "quantity": "8",
+              "unit_price": "310.00",
+              "amount": "2480.00"
+            },
+            {
+              "description": "Packing tape 6-pack",
+              "quantity": "5",
+              "unit_price": "290.00",
+              "amount": "1450.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E4010",
+          "invoice_date": "2026-11-23",
+          "invoice_date_raw": "2026-11-23",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "EUR",
+          "subtotal": "11900.00",
+          "tax": "1190.00",
+          "discount": null,
+          "shipping": null,
+          "total": "13090.00",
+          "extraction_mode": "gemini_vision",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [
+            {
+              "description": "Laser toner cartridge",
+              "quantity": "2",
+              "unit_price": "3200.00",
+              "amount": "6400.00"
+            },
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "1",
+              "unit_price": "5500.00",
+              "amount": "5500.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD",
+            "VALUE_NOT_IN_SOURCE"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "31_register_multisheet.xlsx",
+      "category": "spreadsheet_xlsx",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 5,
+      "expected_issues": [
+        "CROSSCHECK_MISMATCH",
+        "TOTAL_MATH_MISMATCH"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 5,
+      "elapsed_ms": 179.91,
+      "job_metrics": {
+        "sheets": 2,
+        "records": 5,
+        "failed_segments": 0,
+        "llm_calls": 0,
+        "embedded_records": 5,
+        "parse_ms": 10,
+        "extract_ms": 13,
+        "validate_ms": 131,
+        "embed_ms": 3,
+        "total_ms": 165,
+        "validated_records": 5,
+        "errors": 2,
+        "warnings": 4,
+        "needs_review_records": 1,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 33,
+        "unmatched_sheets": 4
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E1005",
+          "invoice_date": "2026-09-25",
+          "invoice_date_raw": "2026-09-25",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "USD",
+          "subtotal": "2940.00",
+          "tax": "294.00",
+          "discount": null,
+          "shipping": null,
+          "total": "3134.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [],
+          "issue_codes": [
+            "CROSSCHECK_MISMATCH",
+            "TOTAL_MATH_MISMATCH"
+          ],
+          "crosscheck_outcomes": [
+            "discrepancy"
+          ],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E5001",
+          "invoice_date": "2026-11-24",
+          "invoice_date_raw": "2026-11-24",
+          "supplier_name": "Delta Medical Equipment Corp",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "USD",
+          "subtotal": "3760.00",
+          "tax": "376.00",
+          "discount": null,
+          "shipping": null,
+          "total": "4136.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E5002",
+          "invoice_date": "2026-11-25",
+          "invoice_date_raw": "2026-11-25",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "EUR",
+          "subtotal": "22960.00",
+          "tax": "2296.00",
+          "discount": null,
+          "shipping": null,
+          "total": "25256.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E5003",
+          "invoice_date": "2026-11-26",
+          "invoice_date_raw": "2026-11-26",
+          "supplier_name": "Greenleaf Packaging Co",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "USD",
+          "subtotal": "2220.00",
+          "tax": "222.00",
+          "discount": null,
+          "shipping": null,
+          "total": "2442.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E5004",
+          "invoice_date": "2026-11-27",
+          "invoice_date_raw": "2026-11-27",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "GBP",
+          "subtotal": "49000.00",
+          "tax": "4900.00",
+          "discount": null,
+          "shipping": null,
+          "total": "53900.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "32_template_invoice.xlsx",
+      "category": "spreadsheet_template",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 4227.77,
+      "job_metrics": {
+        "sheets": 1,
+        "records": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 7,
+        "extract_ms": 4087,
+        "validate_ms": 115,
+        "embed_ms": 2,
+        "total_ms": 4221,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 1,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 33,
+        "unmatched_sheets": 5
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "TPL-5100",
+          "invoice_date": "2026-11-28",
+          "invoice_date_raw": "2026-11-28",
+          "supplier_name": "Northbridge Freight Logistics",
+          "customer_name": "Solstice Retail Group",
+          "currency": "USD",
+          "subtotal": "18050.00",
+          "tax": "1805.00",
+          "discount": null,
+          "shipping": null,
+          "total": "19855.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Ergonomic office chair",
+              "quantity": "3",
+              "unit_price": "5500.00",
+              "amount": "16500.00"
+            },
+            {
+              "description": "Safety goggles pair",
+              "quantity": "5",
+              "unit_price": "310.00",
+              "amount": "1550.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "33_register.csv",
+      "category": "spreadsheet_csv",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 3,
+      "expected_issues": [
+        "TOTAL_MATH_MISMATCH",
+        "FUTURE_DATE"
+      ],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 3,
+      "elapsed_ms": 156.77,
+      "job_metrics": {
+        "sheets": 1,
+        "records": 3,
+        "failed_segments": 0,
+        "llm_calls": 0,
+        "embedded_records": 3,
+        "parse_ms": 2,
+        "extract_ms": 13,
+        "validate_ms": 124,
+        "embed_ms": 3,
+        "total_ms": 151,
+        "validated_records": 3,
+        "errors": 2,
+        "warnings": 3,
+        "needs_review_records": 2,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 33,
+        "unmatched_sheets": 8
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "00520",
+          "invoice_date": "2026-12-01",
+          "invoice_date_raw": "2026-12-01",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "15100.00",
+          "tax": "1510.00",
+          "discount": null,
+          "shipping": null,
+          "total": "16610.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "CSV-5202",
+          "invoice_date": "2026-12-02",
+          "invoice_date_raw": "2026-12-02",
+          "supplier_name": "Delta Medical Equipment Corp",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "EUR",
+          "subtotal": "24840.00",
+          "tax": "2484.00",
+          "discount": null,
+          "shipping": null,
+          "total": "27349.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [],
+          "issue_codes": [
+            "TOTAL_MATH_MISMATCH",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "CSV-5203",
+          "invoice_date": "2027-02-01",
+          "invoice_date_raw": "2027-02-01",
+          "supplier_name": "Harborview Tech Distribution",
+          "customer_name": "Solstice Retail Group",
+          "currency": "USD",
+          "subtotal": "5860.00",
+          "tax": "586.00",
+          "discount": null,
+          "shipping": null,
+          "total": "6446.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": true,
+          "line_items": [],
+          "issue_codes": [
+            "FUTURE_DATE",
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "34_legacy_register.xls",
+      "category": "spreadsheet_xls",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 2,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 2,
+      "elapsed_ms": 161.71,
+      "job_metrics": {
+        "sheets": 1,
+        "records": 2,
+        "failed_segments": 0,
+        "llm_calls": 0,
+        "embedded_records": 2,
+        "parse_ms": 6,
+        "extract_ms": 6,
+        "validate_ms": 133,
+        "embed_ms": 3,
+        "total_ms": 157,
+        "validated_records": 2,
+        "errors": 0,
+        "warnings": 2,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 33,
+        "unmatched_sheets": 10
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "XLS-6001",
+          "invoice_date": "2026-10-05",
+          "invoice_date_raw": "2026-10-05",
+          "supplier_name": "Greenleaf Packaging Co",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "USD",
+          "subtotal": "20350.00",
+          "tax": "2035.00",
+          "discount": null,
+          "shipping": null,
+          "total": "22385.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        },
+        {
+          "document_type": "invoice",
+          "invoice_number": "XLS-6002",
+          "invoice_date": "2026-10-06",
+          "invoice_date_raw": "2026-10-06",
+          "supplier_name": "Summit Industrial Hardware Inc",
+          "customer_name": "Oakridge Manufacturing Inc",
+          "currency": "GBP",
+          "subtotal": "63700.00",
+          "tax": "6370.00",
+          "discount": null,
+          "shipping": null,
+          "total": "70070.00",
+          "extraction_mode": "spreadsheet_map",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "35_inv_classic_bdt_clean.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 3188.97,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 150,
+        "extract_ms": 2895,
+        "validate_ms": 125,
+        "embed_ms": 2,
+        "total_ms": 3184,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 1,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 34,
+        "unmatched_sheets": 10
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E7001",
+          "invoice_date": "2026-12-05",
+          "invoice_date_raw": "2026-12-05",
+          "supplier_name": "Riverbend Office Supplies Ltd",
+          "customer_name": "Beacon Care Services Ltd",
+          "currency": "BDT",
+          "subtotal": "26850.00",
+          "tax": "2685.00",
+          "discount": null,
+          "shipping": null,
+          "total": "29535.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Thermal label roll",
+              "quantity": "8",
+              "unit_price": "180.00",
+              "amount": "1440.00"
+            },
+            {
+              "description": "Whiteboard marker set",
+              "quantity": "1",
+              "unit_price": "210.00",
+              "amount": "210.00"
+            },
+            {
+              "description": "USB-C docking station",
+              "quantity": "6",
+              "unit_price": "4200.00",
+              "amount": "25200.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "36_receipt_coffee_clean.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 4577.54,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 128,
+        "extract_ms": 4250,
+        "validate_ms": 181,
+        "embed_ms": 2,
+        "total_ms": 4573,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 1,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 35,
+        "unmatched_sheets": 10
+      },
+      "records": [
+        {
+          "document_type": "receipt",
+          "invoice_number": "RCP-7002",
+          "invoice_date": "2026-12-06",
+          "invoice_date_raw": "2026-12-06",
+          "supplier_name": "City Roast Coffee",
+          "customer_name": null,
+          "currency": "USD",
+          "subtotal": "54.50",
+          "tax": "5.45",
+          "discount": null,
+          "shipping": null,
+          "total": "59.95",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Notebook spiral A5",
+              "quantity": "5",
+              "unit_price": "3.90",
+              "amount": "19.50"
+            },
+            {
+              "description": "Copy paper single pack",
+              "quantity": "4",
+              "unit_price": "8.75",
+              "amount": "35.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "37_inv_modern_usd_clean.pdf",
+      "category": "digital_pdf_clean",
+      "expected_status": "completed",
+      "expected_error_code": null,
+      "expected_record_count": 1,
+      "expected_issues": [],
+      "actual_status": "completed",
+      "actual_error_code": null,
+      "actual_record_count": 1,
+      "elapsed_ms": 9094.3,
+      "job_metrics": {
+        "digital_pages": 1,
+        "ocr_pages": 0,
+        "vision_pages": 0,
+        "segments": 1,
+        "failed_segments": 0,
+        "llm_calls": 1,
+        "embedded_records": 1,
+        "parse_ms": 141,
+        "extract_ms": 8794,
+        "validate_ms": 141,
+        "embed_ms": 2,
+        "total_ms": 9088,
+        "validated_records": 1,
+        "errors": 0,
+        "warnings": 1,
+        "needs_review_records": 0,
+        "pdf_to_pdf_pairs": 1,
+        "pdf_to_excel_pairs": 1,
+        "pdf_to_excel_discrepancies": 1,
+        "unmatched_docs": 36,
+        "unmatched_sheets": 10
+      },
+      "records": [
+        {
+          "document_type": "invoice",
+          "invoice_number": "INV-E7003",
+          "invoice_date": "2026-12-08",
+          "invoice_date_raw": "2026-12-08",
+          "supplier_name": "Northbridge Freight Logistics",
+          "customer_name": "Crestline Engineering PLC",
+          "currency": "USD",
+          "subtotal": "5430.00",
+          "tax": "543.00",
+          "discount": null,
+          "shipping": null,
+          "total": "5973.00",
+          "extraction_mode": "gemini_text",
+          "extraction_status": "extracted",
+          "needs_review": false,
+          "line_items": [
+            {
+              "description": "Surgical gloves box",
+              "quantity": "7",
+              "unit_price": "380.00",
+              "amount": "2660.00"
+            },
+            {
+              "description": "Hand sanitizer 1L",
+              "quantity": "8",
+              "unit_price": "320.00",
+              "amount": "2560.00"
+            },
+            {
+              "description": "Whiteboard marker set",
+              "quantity": "1",
+              "unit_price": "210.00",
+              "amount": "210.00"
+            }
+          ],
+          "issue_codes": [
+            "UNMATCHED_RECORD"
+          ],
+          "crosscheck_outcomes": [],
+          "mismatches": {}
+        }
+      ]
+    },
+    {
+      "filename": "38_corrupt_truncated.pdf",
+      "category": "corrupt_file",
+      "expected_status": "failed",
+      "expected_error_code": "CORRUPT_FILE",
+      "expected_record_count": 0,
+      "expected_issues": [],
+      "actual_status": "failed",
+      "actual_error_code": "CORRUPT_FILE",
+      "actual_record_count": 0,
+      "elapsed_ms": 13.29,
+      "job_metrics": {},
+      "records": []
+    },
+    {
+      "filename": "39_corrupt_renamed_exe.pdf",
+      "category": "corrupt_file",
+      "expected_status": "rejected",
+      "expected_error_code": "UNSUPPORTED_FILE_TYPE",
+      "expected_record_count": 0,
+      "expected_issues": [],
+      "actual_status": "rejected",
+      "actual_error_code": "UNSUPPORTED_FILE_TYPE",
+      "actual_record_count": 0,
+      "elapsed_ms": 0.44,
+      "records": []
+    },
+    {
+      "filename": "40_corrupt_empty.csv",
+      "category": "corrupt_file",
+      "expected_status": "rejected",
+      "expected_error_code": "EMPTY_FILE",
+      "expected_record_count": 0,
+      "expected_issues": [],
+      "actual_status": "rejected",
+      "actual_error_code": "EMPTY_FILE",
+      "actual_record_count": 0,
+      "elapsed_ms": 0.13,
+      "records": []
+    },
+    {
+      "filename": "41_corrupt_bad_image.png",
+      "category": "corrupt_file",
+      "expected_status": "failed",
+      "expected_error_code": "CORRUPT_FILE",
+      "expected_record_count": 0,
+      "expected_issues": [],
+      "actual_status": "failed",
+      "actual_error_code": "CORRUPT_FILE",
+      "actual_record_count": 0,
+      "elapsed_ms": 8.28,
+      "job_metrics": {},
+      "records": []
+    },
+    {
+      "filename": "42_corrupt_bad_xlsx.xlsx",
+      "category": "corrupt_file",
+      "expected_status": "rejected",
+      "expected_error_code": "UNSUPPORTED_FILE_TYPE",
+      "expected_record_count": 0,
+      "expected_issues": [],
+      "actual_status": "rejected",
+      "actual_error_code": "UNSUPPORTED_FILE_TYPE",
+      "actual_record_count": 0,
+      "elapsed_ms": 0.51,
+      "records": []
+    }
+  ]
+}

@@ -338,10 +338,13 @@ def _is_summary_footer_row(cells: list[str], col_map: dict[int, str]) -> bool:
     non_empty = [c.strip().lower() for c in cells if c.strip()]
     if not non_empty:
         return True
-    first = non_empty[0]
+    first = non_empty[0].rstrip(":").strip()
     if first in SUMMARY_ROW_TOKENS:
         inv_col = next((idx for idx, f in col_map.items() if f == "invoice_number"), None)
-        if inv_col is None or inv_col >= len(cells) or not cells[inv_col].strip():
+        if inv_col is None or inv_col >= len(cells):
+            return True
+        inv_val = cells[inv_col].strip().rstrip(":").strip().lower()
+        if not inv_val or inv_val in SUMMARY_ROW_TOKENS:
             return True
     return False
 
@@ -405,6 +408,8 @@ def _parse_ledger_sheet(
         subtotal = parse_money("subtotal")
         tax = parse_money("tax")
         discount = parse_money("discount")
+        if discount is not None and discount < Decimal("0"):
+            discount = abs(discount)
         shipping = parse_money("shipping")
         total = parse_money("total")
         if total is None and not has_line_cols:

@@ -153,6 +153,8 @@ def coerce_llm_result(raw: LLMExtractionResult) -> ExtractedDocument:
     subtotal = parse_money_field("subtotal", raw.subtotal)
     tax = parse_money_field("tax", raw.tax)
     discount = parse_money_field("discount", raw.discount)
+    if discount is not None and discount < Decimal("0"):
+        discount = abs(discount)
     shipping = parse_money_field("shipping", raw.shipping)
     total = parse_money_field("total", raw.total)
 

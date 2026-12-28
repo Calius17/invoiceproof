@@ -1,0 +1,65 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 634 >>
+stream
+BT
+/F1 10 Tf
+42 785 Td
+(TAX INVOICE) Tj
+0 -15 Td
+(Delta Medical Equipment Corp) Tj
+0 -15 Td
+(Invoice No: INV-E1008) Tj
+0 -15 Td
+(Date: 2026-10-16) Tj
+0 -15 Td
+(Bill To: Solstice Retail Group) Tj
+0 -15 Td
+(Currency: EUR) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Description                 Qty   Unit Price        Amount) Tj
+0 -15 Td
+(Steel bolt kit M8             1       640.00        640.00) Tj
+0 -15 Td
+(Cat6 Ethernet cable 10m       5       250.00       1250.00) Tj
+0 -15 Td
+(Surgical gloves box           8       380.00       3040.00) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Subtotal: 4930.00) Tj
+0 -15 Td
+(Tax: 986.00) Tj
+0 -15 Td
+(Total: 5916.00) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000189 00000 n 
+0000000315 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1000
+%%EOF

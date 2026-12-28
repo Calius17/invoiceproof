@@ -1,0 +1,4 @@
+Invoice No,Date,Supplier,Customer,Subtotal,Tax,Total,Currency
+00520,2026-12-01,Riverbend Office Supplies Ltd,Beacon Care Services Ltd,15100.00,1510.00,16610.00,USD
+CSV-5202,2026-12-02,Delta Medical Equipment Corp,Oakridge Manufacturing Inc,24840.00,2484.00,27349.00,EUR
+CSV-5203,2027-02-01,Harborview Tech Distribution,Solstice Retail Group,5860.00,586.00,6446.00,USD

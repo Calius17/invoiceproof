@@ -137,7 +137,7 @@ def check_bad_numbers(
                     actual_value=str(val),
                 )
             )
-        elif val < Decimal("0"):
+        elif field_name != "discount" and val < Decimal("0"):
             findings.append(
                 ValidationFinding(
                     code="BAD_NUMBER",
@@ -276,7 +276,7 @@ def check_total_math(
         return []
     tax = record.tax if record.tax is not None else Decimal("0")
     shipping = record.shipping if record.shipping is not None else Decimal("0")
-    discount = record.discount if record.discount is not None else Decimal("0")
+    discount = abs(record.discount) if record.discount is not None else Decimal("0")
     if not all(v.is_finite() for v in (record.subtotal, tax, shipping, discount, record.total)):
         return []
 
@@ -508,7 +508,7 @@ def check_values_in_source_text(record: RecordSnapshot) -> list[ValidationFindin
         val: Decimal | None = getattr(record, field_name)
         if val is None or not val.is_finite():
             continue
-        candidates = {val, abs(val)} if field_name == "discount" else {val}
+        candidates = {val, -val} if field_name == "discount" else {val}
         if not any(c in source_numbers for c in candidates):
             findings.append(
                 ValidationFinding(

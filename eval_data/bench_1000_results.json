@@ -1,0 +1,15 @@
+{
+  "filename": "bench_1000_pages.pdf",
+  "size_bytes": 724087,
+  "total_pages": 1000,
+  "digital_pages": 1000,
+  "ocr_pages": 0,
+  "segments_found": 500,
+  "expected_segments": 500,
+  "parse_seconds": 64.411,
+  "split_seconds": 0.092,
+  "total_seconds": 64.503,
+  "pages_per_second": 15.5,
+  "peak_rss_mb": 199.84,
+  "note": "Measures local pdfplumber windowed parsing + deterministic splitting (no LLM calls)."
+}

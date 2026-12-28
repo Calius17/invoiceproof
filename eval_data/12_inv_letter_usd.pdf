@@ -1,0 +1,67 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 654 >>
+stream
+BT
+/F1 10 Tf
+42 785 Td
+(INVOICE) Tj
+0 -15 Td
+(From: Harborview Tech Distribution) Tj
+0 -15 Td
+(Bill To: Solstice Retail Group) Tj
+0 -15 Td
+(Reference / Invoice No: INV-E1012) Tj
+0 -15 Td
+(Date: 2026-10-29) Tj
+0 -15 Td
+(Currency: USD) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Please remit payment for the following items:) Tj
+0 -15 Td
+(- Thermal label roll: 6 x 180.00 = 1080.00) Tj
+0 -15 Td
+(- Ergonomic office chair: 4 x 5500.00 = 22000.00) Tj
+0 -15 Td
+(- A4 paper ream: 5 x 450.00 = 2250.00) Tj
+0 -15 Td
+(- Shipping carton large: 3 x 140.00 = 420.00) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Subtotal: 25750.00) Tj
+0 -15 Td
+(Tax: 2575.00) Tj
+0 -15 Td
+(Total Due: 28325.00) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000193 00000 n 
+0000000319 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1024
+%%EOF

@@ -1,0 +1,63 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 568 >>
+stream
+BT
+/F1 10 Tf
+42 785 Td
+(TAX INVOICE) Tj
+0 -15 Td
+(Summit Industrial Hardware Inc) Tj
+0 -15 Td
+(Invoice No: INV-E1005) Tj
+0 -15 Td
+(Date: 2026-09-25) Tj
+0 -15 Td
+(Bill To: Oakridge Manufacturing Inc) Tj
+0 -15 Td
+(Currency: USD) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Description                 Qty   Unit Price        Amount) Tj
+0 -15 Td
+(Surgical gloves box           1       380.00        380.00) Tj
+0 -15 Td
+(Hand sanitizer 1L             8       320.00       2560.00) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Subtotal: 2940.00) Tj
+0 -15 Td
+(Tax: 294.00) Tj
+0 -15 Td
+(Total: 3234.00) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000189 00000 n 
+0000000315 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+934
+%%EOF

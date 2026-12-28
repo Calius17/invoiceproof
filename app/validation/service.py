@@ -84,6 +84,8 @@ def _persist_issues_for_record(
                 related_record_id=finding.related_record_id,
             )
         )
+    session.flush()
+    session.expire(record, ["validation_issues"])
     needs_review = determine_needs_review(findings, record.uncertain_fields or ())
     record.needs_review = needs_review
     record.validation_status = "needs_review" if needs_review else "valid"
@@ -136,6 +138,7 @@ def validate_and_crosscheck_source_file(
             selectinload(Record.source_file),
             selectinload(Record.validation_issues),
         )
+        .execution_options(populate_existing=True)
     ).all()
 
     snapshots_by_id: dict[uuid.UUID, RecordSnapshot] = {
@@ -290,6 +293,7 @@ def revalidate_and_crosscheck_record(
             selectinload(Record.source_file),
             selectinload(Record.validation_issues),
         )
+        .execution_options(populate_existing=True)
     ).all()
 
     snapshots_by_id: dict[uuid.UUID, RecordSnapshot] = {
@@ -309,10 +313,13 @@ def revalidate_and_crosscheck_record(
                     set(RELATIONAL_ISSUE_CODES)
                     | {
                         "MISSING_REQUIRED_FIELD",
+                        "BAD_NUMBER",
                         "INVALID_NUMBER",
                         "LINE_ITEM_MATH_MISMATCH",
+                        "LINE_SUM_MISMATCH",
                         "SUBTOTAL_MATH_MISMATCH",
                         "TOTAL_MATH_MISMATCH",
+                        "IMPOSSIBLE_DATE",
                         "INVALID_DATE",
                         "FUTURE_DATE",
                         "VALUE_NOT_IN_SOURCE",

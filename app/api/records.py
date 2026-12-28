@@ -329,6 +329,8 @@ def patch_record(
                     "message": f"Field '{money_field}' value '{raw_val}' is not a valid decimal number.",
                 },
             )
+        if money_field == "discount" and parsed_val is not None and parsed_val < Decimal("0"):
+            parsed_val = abs(parsed_val)
         old_val: Decimal | None = getattr(record, money_field)
         if parsed_val != old_val:
             changed_fields[money_field] = {
