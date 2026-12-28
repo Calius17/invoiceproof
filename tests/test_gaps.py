@@ -346,6 +346,7 @@ def test_google_genai_client_parse_text_json_non_retryable_and_embed_checks() ->
             )
 
     settings = Settings(
+        API_KEY="test-secret-api-key",
         GEMINI_API_KEY="fake-key",
         GEMINI_MAX_RETRIES=2,
         GEMINI_REQUEST_DELAY_SECONDS=0.0,
@@ -402,7 +403,9 @@ def test_extract_document_prepends_vision_note_when_images_present() -> None:
         images=[(b"\x89PNGfake", "image/png")],
     )
     assert len(fake.calls) == 1
-    assert "Page image(s) are attached" in fake.calls[0]
+    assert fake.system_instructions[0] is not None
+    assert "Page image(s) are attached" in fake.system_instructions[0]
+    assert "Page image(s) are attached" not in fake.calls[0]
     assert fake.vision_calls == [1]
 
 

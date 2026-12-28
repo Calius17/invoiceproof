@@ -592,7 +592,6 @@ def download_document(
         media_type=source_file.mime_type,
         filename=source_file.original_filename,
         headers={
-            "Content-Disposition": f'attachment; filename="{source_file.original_filename}"',
             "X-Content-Type-Options": "nosniff",
         },
     )

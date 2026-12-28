@@ -10,7 +10,6 @@
  */
 
 const STORAGE_KEY = "invoiceproof_local_api_key";
-const FALLBACK_LOCAL_KEY = "dev-local-api-key";
 
 export function getApiBaseUrl(): string {
   const raw = import.meta.env.VITE_API_BASE_URL?.trim() ?? "";
@@ -34,7 +33,7 @@ export function getStoredApiKey(): string {
   if (fromEnv) {
     return fromEnv;
   }
-  return FALLBACK_LOCAL_KEY;
+  return "";
 }
 
 export function persistApiKey(key: string): void {
@@ -50,7 +49,7 @@ export function persistApiKey(key: string): void {
   }
 }
 
-export function getApiKeySource(): "local_storage" | "vite_env" | "default_dev" {
+export function getApiKeySource(): "local_storage" | "vite_env" | "none" {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved && saved.trim().length > 0) {
@@ -62,5 +61,5 @@ export function getApiKeySource(): "local_storage" | "vite_env" | "default_dev" 
   if (getEnvApiKey()) {
     return "vite_env";
   }
-  return "default_dev";
+  return "none";
 }

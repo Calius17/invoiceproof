@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-invoiceproof}
       POSTGRES_DB: ${POSTGRES_DB:-invoiceproof}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -34,11 +34,11 @@ services:
       - path: .env
         required: false
     environment:
-      API_KEY: ${API_KEY:-dev-local-api-key}
+      API_KEY: ${API_KEY:?API_KEY must be set in .env or environment}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://invoiceproof:invoiceproof@postgres:5432/invoiceproof}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       RQ_QUEUE_NAME: ${RQ_QUEUE_NAME:-invoiceproof}
-      RQ_JOB_TIMEOUT_SECONDS: ${RQ_JOB_TIMEOUT_SECONDS:-1800}
+      RQ_JOB_TIMEOUT_SECONDS: ${RQ_JOB_TIMEOUT_SECONDS:-7200}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       GEMINI_VISION_MODEL: ${GEMINI_VISION_MODEL:-}
@@ -69,7 +69,7 @@ services:
       EXTRACTION_PROMPT_PATH: ${EXTRACTION_PROMPT_PATH:-app/prompts/extraction.md}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - uploads:/data/uploads
     depends_on:
@@ -104,11 +104,11 @@ services:
       - path: .env
         required: false
     environment:
-      API_KEY: ${API_KEY:-dev-local-api-key}
+      API_KEY: ${API_KEY:?API_KEY must be set in .env or environment}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://invoiceproof:invoiceproof@postgres:5432/invoiceproof}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       RQ_QUEUE_NAME: ${RQ_QUEUE_NAME:-invoiceproof}
-      RQ_JOB_TIMEOUT_SECONDS: ${RQ_JOB_TIMEOUT_SECONDS:-1800}
+      RQ_JOB_TIMEOUT_SECONDS: ${RQ_JOB_TIMEOUT_SECONDS:-7200}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       GEMINI_VISION_MODEL: ${GEMINI_VISION_MODEL:-}
@@ -152,7 +152,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
     depends_on:
       api:
         condition: service_healthy

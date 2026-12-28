@@ -78,7 +78,7 @@ export function Sidebar({
       ? "Browser localStorage"
       : keySource === "vite_env"
         ? "VITE_API_KEY env"
-        : "Default dev key";
+        : "Not configured";
 
   const handleApplyKey = (e: React.FormEvent) => {
     e.preventDefault();

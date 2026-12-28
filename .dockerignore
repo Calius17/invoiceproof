@@ -1,6 +1,7 @@
 .git
 .env
 .env.*
+!.env.example
 docs/task.md
 docs/PROGRESS.md
 __pycache__

@@ -441,6 +441,7 @@ def test_google_genai_client_uses_env_vision_model_and_sends_image_parts() -> No
             )
 
     settings = Settings(
+        API_KEY="test-secret-api-key",
         GEMINI_API_KEY="fake-key",
         GEMINI_MODEL="gemini-text-env-model",
         GEMINI_VISION_MODEL="gemini-vision-env-model",

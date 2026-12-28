@@ -39,9 +39,10 @@ class GenAIClient(Protocol):
         self,
         prompt: str,
         *,
+        system_instruction: str | None = None,
         images: list[tuple[bytes, str]] | None = None,
     ) -> LLMExtractionResult:
-        """Send prompt (and optional page images) and return a validated structured payload."""
+        """Send document content (with rules in system_instruction and optional images) and return structured data."""
         ...
 
     def embed_texts(
@@ -139,6 +140,7 @@ class GoogleGenAIClient:
         self,
         prompt: str,
         *,
+        system_instruction: str | None = None,
         images: list[tuple[bytes, str]] | None = None,
     ) -> LLMExtractionResult:
         """Call Gemini structured output (text or multimodal vision) with retries on 429/5xx/timeouts."""
@@ -163,6 +165,14 @@ class GoogleGenAIClient:
         else:
             contents = prompt
 
+        config_kwargs: dict[str, Any] = {
+            "response_mime_type": "application/json",
+            "response_schema": LLMExtractionResult,
+            "temperature": 0.0,
+        }
+        if system_instruction:
+            config_kwargs["system_instruction"] = system_instruction
+
         for attempt in range(max_retries + 1):
             self._wait_for_pacing()
             self._last_request_at = self._monotonic()
@@ -170,11 +180,7 @@ class GoogleGenAIClient:
                 response = client.models.generate_content(
                     model=model_name,
                     contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=LLMExtractionResult,
-                        temperature=0.0,
-                    ),
+                    config=types.GenerateContentConfig(**config_kwargs),
                 )
                 return self._parse_response(response)
             except Exception as exc:
@@ -289,6 +295,7 @@ class FakeGenAIClient:
     ) -> None:
         self._response = response
         self.calls: list[str] = []
+        self.system_instructions: list[str | None] = []
         self.vision_calls: list[int] = []
         self.embed_calls: list[tuple[list[str], str, int]] = []
 
@@ -328,16 +335,25 @@ class FakeGenAIClient:
         self,
         prompt: str,
         *,
+        system_instruction: str | None = None,
         images: list[tuple[bytes, str]] | None = None,
     ) -> LLMExtractionResult:
         self.calls.append(prompt)
+        self.system_instructions.append(system_instruction)
         if images:
             self.vision_calls.append(len(images))
         if callable(self._response):
             try:
-                return self._response(prompt, images=images)
+                return self._response(
+                    prompt,
+                    system_instruction=system_instruction,
+                    images=images,
+                )
             except TypeError:
-                return self._response(prompt)
+                try:
+                    return self._response(prompt, images=images)
+                except TypeError:
+                    return self._response(prompt)
         if isinstance(self._response, LLMExtractionResult):
             return self._response
         return self._heuristic_extract(prompt)

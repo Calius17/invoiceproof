@@ -63,6 +63,11 @@ class SearchResultSet:
     hits: list[SearchHit]
 
 
+def _escape_like(value: str) -> str:
+    """Escape SQL LIKE/ILIKE wildcard characters using backslash as the escape char."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def apply_record_filters(stmt: Select[Any], filters: RecordFilterParams) -> Select[Any]:
     """Apply structured SQL filters to a SELECT statement targeting Record."""
     if filters.file_id is not None:
@@ -104,17 +109,21 @@ def apply_record_filters(stmt: Select[Any], filters: RecordFilterParams) -> Sele
     if filters.supplier:
         raw_sup = filters.supplier.strip()
         norm_sup = normalize_supplier_name(raw_sup)
-        clauses = [Record.supplier_name.ilike(f"%{raw_sup}%")]
+        clauses = [Record.supplier_name.ilike(f"%{_escape_like(raw_sup)}%", escape="\\")]
         if norm_sup:
-            clauses.append(Record.norm_supplier_name.ilike(f"%{norm_sup}%"))
+            clauses.append(
+                Record.norm_supplier_name.ilike(f"%{_escape_like(norm_sup)}%", escape="\\")
+            )
         stmt = stmt.where(or_(*clauses))
 
     if filters.invoice_number:
         raw_num = filters.invoice_number.strip()
         norm_num = normalize_invoice_number(raw_num)
-        clauses = [Record.invoice_number.ilike(f"%{raw_num}%")]
+        clauses = [Record.invoice_number.ilike(f"%{_escape_like(raw_num)}%", escape="\\")]
         if norm_num:
-            clauses.append(Record.norm_invoice_number.ilike(f"%{norm_num}%"))
+            clauses.append(
+                Record.norm_invoice_number.ilike(f"%{_escape_like(norm_num)}%", escape="\\")
+            )
         stmt = stmt.where(or_(*clauses))
 
     if filters.currency:
@@ -223,19 +232,47 @@ def _cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
     return float(dot / (norm_a * norm_b))
 
 
+def _build_postgres_keyword_match_clauses(q_clean: str) -> tuple[str, list[Any]]:
+    like_pat = f"%{_escape_like(q_clean)}%"
+    norm_q = normalize_invoice_number(q_clean)
+    match_clauses: list[Any] = [
+        text("records.search_tsv @@ websearch_to_tsquery('english', :q)").bindparams(q=q_clean),
+        text("records.search_tsv @@ websearch_to_tsquery('simple', :q)").bindparams(q=q_clean),
+        Record.invoice_number.ilike(like_pat, escape="\\"),
+        Record.supplier_name.ilike(like_pat, escape="\\"),
+        Record.customer_name.ilike(like_pat, escape="\\"),
+        Record.raw_text.ilike(like_pat, escape="\\"),
+        exists(
+            select(1).where(
+                and_(
+                    RecordLineItem.record_id == Record.id,
+                    RecordLineItem.description.ilike(like_pat, escape="\\"),
+                )
+            )
+        ),
+    ]
+    if norm_q:
+        match_clauses.append(
+            Record.norm_invoice_number.ilike(f"%{_escape_like(norm_q)}%", escape="\\")
+        )
+    return like_pat, match_clauses
+
+
 def _keyword_search_postgres(
     db: Session,
     query: str,
     filters: RecordFilterParams,
     *,
     top_k: int = 100,
-) -> list[tuple[uuid.UUID, float]]:
+) -> tuple[list[tuple[uuid.UUID, float]], int]:
     q_clean = query.strip()
     if not q_clean:
+        count_stmt = apply_record_filters(select(func.count()).select_from(Record), filters)
+        total = int(db.scalar(count_stmt) or 0)
         stmt = apply_record_filters(select(Record.id), filters).order_by(
             Record.created_at.desc()
         ).limit(top_k)
-        return [(rid, 1.0) for rid in db.scalars(stmt).all()]
+        return [(rid, 1.0) for rid in db.scalars(stmt).all()], total
 
     ts_query = func.websearch_to_tsquery("english", q_clean)
     simple_query = func.websearch_to_tsquery("simple", q_clean)
@@ -244,34 +281,19 @@ def _keyword_search_postgres(
         func.ts_rank_cd(search_tsv, simple_query), 0.0
     )
 
-    like_pat = f"%{q_clean}%"
-    norm_q = normalize_invoice_number(q_clean)
+    like_pat, match_clauses = _build_postgres_keyword_match_clauses(q_clean)
     ilike_boost = (
-        case((Record.invoice_number.ilike(like_pat), literal(2.0)), else_=literal(0.0))
-        + case((Record.supplier_name.ilike(like_pat), literal(1.5)), else_=literal(0.0))
-        + case((Record.customer_name.ilike(like_pat), literal(1.0)), else_=literal(0.0))
-        + case((Record.raw_text.ilike(like_pat), literal(0.5)), else_=literal(0.0))
+        case((Record.invoice_number.ilike(like_pat, escape="\\"), literal(2.0)), else_=literal(0.0))
+        + case((Record.supplier_name.ilike(like_pat, escape="\\"), literal(1.5)), else_=literal(0.0))
+        + case((Record.customer_name.ilike(like_pat, escape="\\"), literal(1.0)), else_=literal(0.0))
+        + case((Record.raw_text.ilike(like_pat, escape="\\"), literal(0.5)), else_=literal(0.0))
     )
     score_expr = (fts_rank + ilike_boost).label("kw_score")
 
-    match_clauses = [
-        text("records.search_tsv @@ websearch_to_tsquery('english', :q)").bindparams(q=q_clean),
-        text("records.search_tsv @@ websearch_to_tsquery('simple', :q)").bindparams(q=q_clean),
-        Record.invoice_number.ilike(like_pat),
-        Record.supplier_name.ilike(like_pat),
-        Record.customer_name.ilike(like_pat),
-        Record.raw_text.ilike(like_pat),
-        exists(
-            select(1).where(
-                and_(
-                    RecordLineItem.record_id == Record.id,
-                    RecordLineItem.description.ilike(like_pat),
-                )
-            )
-        ),
-    ]
-    if norm_q:
-        match_clauses.append(Record.norm_invoice_number.ilike(f"%{norm_q}%"))
+    count_stmt = apply_record_filters(select(func.count()).select_from(Record), filters).where(
+        or_(*match_clauses)
+    )
+    total = int(db.scalar(count_stmt) or 0)
 
     stmt = (
         apply_record_filters(select(Record.id, score_expr), filters)
@@ -280,7 +302,7 @@ def _keyword_search_postgres(
         .limit(top_k)
     )
     rows = db.execute(stmt).all()
-    return [(row[0], float(row[1] or 0.0)) for row in rows]
+    return [(row[0], float(row[1] or 0.0)) for row in rows], total
 
 
 def _keyword_search_sqlite(
@@ -289,7 +311,7 @@ def _keyword_search_sqlite(
     filters: RecordFilterParams,
     *,
     top_k: int = 100,
-) -> list[tuple[uuid.UUID, float]]:
+) -> tuple[list[tuple[uuid.UUID, float]], int, set[uuid.UUID]]:
     q_clean = query.strip()
     stmt = (
         apply_record_filters(select(Record), filters)
@@ -298,7 +320,8 @@ def _keyword_search_sqlite(
     )
     records = db.scalars(stmt).all()
     if not q_clean:
-        return [(rec.id, 1.0) for rec in records[:top_k]]
+        all_ids = {rec.id for rec in records}
+        return [(rec.id, 1.0) for rec in records[:top_k]], len(records), all_ids
 
     q_lower = q_clean.lower()
     tokens = [tok for tok in re.findall(r"[a-z0-9]+", q_lower) if tok]
@@ -338,7 +361,8 @@ def _keyword_search_sqlite(
             scored.append((rec.id, score))
 
     scored.sort(key=lambda pair: pair[1], reverse=True)
-    return scored[:top_k]
+    all_ids = {rid for rid, _score in scored}
+    return scored[:top_k], len(scored), all_ids
 
 
 def _semantic_search_postgres(
@@ -347,7 +371,12 @@ def _semantic_search_postgres(
     filters: RecordFilterParams,
     *,
     top_k: int = 100,
-) -> list[tuple[uuid.UUID, float]]:
+) -> tuple[list[tuple[uuid.UUID, float]], int]:
+    count_stmt = apply_record_filters(select(func.count()).select_from(Record), filters).where(
+        Record.embedding.is_not(None)
+    )
+    total = int(db.scalar(count_stmt) or 0)
+
     distance = Record.embedding.cosine_distance(query_vec)
     similarity = (literal(1.0) - distance).label("sem_score")
     stmt = (
@@ -357,7 +386,7 @@ def _semantic_search_postgres(
         .limit(top_k)
     )
     rows = db.execute(stmt).all()
-    return [(row[0], float(row[1] or 0.0)) for row in rows]
+    return [(row[0], float(row[1] or 0.0)) for row in rows], total
 
 
 def _semantic_search_sqlite(
@@ -366,7 +395,7 @@ def _semantic_search_sqlite(
     filters: RecordFilterParams,
     *,
     top_k: int = 100,
-) -> list[tuple[uuid.UUID, float]]:
+) -> tuple[list[tuple[uuid.UUID, float]], int, set[uuid.UUID]]:
     stmt = apply_record_filters(select(Record.id, Record.embedding), filters).where(
         Record.embedding.is_not(None)
     )
@@ -377,7 +406,8 @@ def _semantic_search_sqlite(
             sim = _cosine_similarity(query_vec, [float(x) for x in emb])
             scored.append((rid, sim))
     scored.sort(key=lambda pair: pair[1], reverse=True)
-    return scored[:top_k]
+    all_ids = {rid for rid, _score in scored}
+    return scored[:top_k], len(scored), all_ids
 
 
 def search_records(
@@ -397,14 +427,20 @@ def search_records(
     candidate_k = max(100, offset + limit + 50)
 
     kw_hits: list[tuple[uuid.UUID, float]] = []
+    kw_total = 0
+    kw_all_ids: set[uuid.UUID] = set()
     sem_hits: list[tuple[uuid.UUID, float]] = []
+    sem_total = 0
+    sem_all_ids: set[uuid.UUID] = set()
     effective_mode: SearchMode = mode
 
     if mode in ("keyword", "hybrid"):
         if is_pg:
-            kw_hits = _keyword_search_postgres(db, q_clean, filters, top_k=candidate_k)
+            kw_hits, kw_total = _keyword_search_postgres(db, q_clean, filters, top_k=candidate_k)
         else:
-            kw_hits = _keyword_search_sqlite(db, q_clean, filters, top_k=candidate_k)
+            kw_hits, kw_total, kw_all_ids = _keyword_search_sqlite(
+                db, q_clean, filters, top_k=candidate_k
+            )
 
     if mode in ("semantic", "hybrid") and q_clean:
         if client is None:
@@ -420,11 +456,11 @@ def search_records(
                 )
                 query_vec = query_vecs[0]
                 if is_pg:
-                    sem_hits = _semantic_search_postgres(
+                    sem_hits, sem_total = _semantic_search_postgres(
                         db, query_vec, filters, top_k=candidate_k
                     )
                 else:
-                    sem_hits = _semantic_search_sqlite(
+                    sem_hits, sem_total, sem_all_ids = _semantic_search_sqlite(
                         db, query_vec, filters, top_k=candidate_k
                     )
             except Exception as exc:
@@ -439,8 +475,10 @@ def search_records(
     ranked: list[tuple[uuid.UUID, float]] = []
     if effective_mode == "keyword":
         ranked = kw_hits
+        total = kw_total
     elif effective_mode == "semantic":
         ranked = sem_hits
+        total = sem_total
     else:
         rrf_scores: dict[uuid.UUID, float] = {}
         for rank_idx, (rid, _score) in enumerate(kw_hits, start=1):
@@ -452,8 +490,17 @@ def search_records(
             key=lambda pair: (pair[1], sem_scores.get(pair[0], -1.0), kw_scores.get(pair[0], 0.0)),
             reverse=True,
         )
+        if not q_clean:
+            total = kw_total
+        elif is_pg:
+            _like_pat, match_clauses = _build_postgres_keyword_match_clauses(q_clean)
+            hybrid_count_stmt = apply_record_filters(
+                select(func.count()).select_from(Record), filters
+            ).where(or_(*match_clauses, Record.embedding.is_not(None)))
+            total = int(db.scalar(hybrid_count_stmt) or 0)
+        else:
+            total = len(kw_all_ids | sem_all_ids)
 
-    total = len(ranked)
     page_slice = ranked[offset : offset + limit]
     page_ids = [rid for rid, _score in page_slice]
 

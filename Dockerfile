@@ -17,6 +17,7 @@ RUN mkdir -p app /data/uploads && pip install -e ".[dev]"
 
 ENV OMP_THREAD_LIMIT=1
 
+COPY docker-compose.yml .env.example ./
 COPY alembic ./alembic
 COPY app ./app
 COPY samples ./samples

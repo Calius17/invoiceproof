@@ -100,10 +100,18 @@ class CachingGenAIClient:
             encoding="utf-8",
         )
 
-    def _key(self, prompt: str, images: list[tuple[bytes, str]] | None) -> str:
+    def _key(
+        self,
+        prompt: str,
+        system_instruction: str | None,
+        images: list[tuple[bytes, str]] | None,
+    ) -> str:
         h = hashlib.sha256()
         h.update(self._model_tag.encode("utf-8"))
         h.update(b"\x00")
+        if system_instruction:
+            h.update(system_instruction.encode("utf-8"))
+            h.update(b"\x02")
         h.update(prompt.encode("utf-8"))
         if images:
             for data, mime in images:
@@ -116,15 +124,20 @@ class CachingGenAIClient:
         self,
         prompt: str,
         *,
+        system_instruction: str | None = None,
         images: list[tuple[bytes, str]] | None = None,
     ) -> LLMExtractionResult:
-        key = self._key(prompt, images)
+        key = self._key(prompt, system_instruction, images)
         if key in self._cache:
             self.cache_hits += 1
             return LLMExtractionResult.model_validate(self._cache[key])
 
         try:
-            res = self._inner.extract_invoice(prompt, images=images)
+            res = self._inner.extract_invoice(
+                prompt,
+                system_instruction=system_instruction,
+                images=images,
+            )
         except Exception as exc:
             msg = str(exc)
             if isinstance(exc, TransientExtractionError) or "429" in msg or "RESOURCE_EXHAUSTED" in msg or "quota" in msg.lower():

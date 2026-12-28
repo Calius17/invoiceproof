@@ -232,6 +232,7 @@ def test_google_genai_client_retries_429_and_timeout_with_backoff() -> None:
             )
 
     settings = Settings(
+        API_KEY="test-secret-api-key",
         GEMINI_API_KEY="fake-key",
         GEMINI_MAX_RETRIES=3,
         GEMINI_REQUEST_DELAY_SECONDS=0.0,

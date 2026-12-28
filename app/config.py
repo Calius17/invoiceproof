@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,7 +16,21 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    api_key: str = Field(default="dev-local-api-key", alias="API_KEY")
+    api_key: str = Field(default="", alias="API_KEY", validate_default=True)
+
+    @field_validator("api_key", mode="before")
+    @classmethod
+    def _validate_api_key(cls, value: object) -> str:
+        if value is None:
+            raise ValueError(
+                "API_KEY is not set. Set a non-empty API_KEY in .env or the environment."
+            )
+        cleaned = str(value).strip()
+        if not cleaned:
+            raise ValueError(
+                "API_KEY is not set. Set a non-empty API_KEY in .env or the environment."
+            )
+        return cleaned
 
     database_url: str = Field(
         default="postgresql+psycopg://invoiceproof:invoiceproof@postgres:5432/invoiceproof",
@@ -24,7 +38,7 @@ class Settings(BaseSettings):
     )
     redis_url: str = Field(default="redis://redis:6379/0", alias="REDIS_URL")
     rq_queue_name: str = Field(default="invoiceproof", alias="RQ_QUEUE_NAME")
-    rq_job_timeout_seconds: int = Field(default=1800, alias="RQ_JOB_TIMEOUT_SECONDS")
+    rq_job_timeout_seconds: int = Field(default=7200, alias="RQ_JOB_TIMEOUT_SECONDS")
 
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_MODEL")

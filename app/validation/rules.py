@@ -40,6 +40,9 @@ SERIOUS_WARNING_CODES: frozenset[str] = frozenset(
     }
 )
 
+# Fields on vision-extracted records that must trigger needs_review if unverified in source text.
+VISION_REVIEW_FIELDS: frozenset[str] = frozenset({"total", "supplier_name"})
+
 NUMERIC_TOKEN_RE = re.compile(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?")
 
 CURRENCY_SYMBOL_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -441,11 +444,41 @@ def check_values_in_source_text(record: RecordSnapshot) -> list[ValidationFindin
     """Verify extracted header/money values actually appear in the source text.
 
     For vision-extracted records (where OCR raw_text was known-degraded), findings are
-    emitted with severity='warning' so OCR typos fixed by vision do not falsely block review.
+    emitted with severity='warning'; an unverified total or supplier_name still requires
+    manual review (including when OCR raw_text is empty).
     """
     raw_text = record.raw_text or ""
     if not raw_text.strip():
-        return []
+        if record.extraction_mode != "gemini_vision":
+            return []
+        unverified_findings: list[ValidationFinding] = []
+        if record.supplier_name:
+            unverified_findings.append(
+                ValidationFinding(
+                    code="VALUE_NOT_IN_SOURCE",
+                    severity="warning",
+                    field="supplier_name",
+                    message=(
+                        f"Vision-extracted supplier_name '{record.supplier_name}' could not be "
+                        "verified because OCR source text is empty."
+                    ),
+                    actual_value=record.supplier_name,
+                )
+            )
+        if record.total is not None and record.total.is_finite():
+            unverified_findings.append(
+                ValidationFinding(
+                    code="VALUE_NOT_IN_SOURCE",
+                    severity="warning",
+                    field="total",
+                    message=(
+                        f"Vision-extracted total ({format_money(record.total)}) could not be "
+                        "verified because OCR source text is empty."
+                    ),
+                    actual_value=format_money(record.total),
+                )
+            )
+        return unverified_findings
 
     severity = "warning" if record.extraction_mode == "gemini_vision" else "error"
     findings: list[ValidationFinding] = []
@@ -568,5 +601,7 @@ def determine_needs_review(
         if finding.severity == "error":
             return True
         if finding.code in SERIOUS_WARNING_CODES:
+            return True
+        if finding.code == "VALUE_NOT_IN_SOURCE" and finding.field in VISION_REVIEW_FIELDS:
             return True
     return False

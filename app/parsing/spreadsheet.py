@@ -14,6 +14,7 @@ from typing import Any
 
 import openpyxl
 import xlrd
+from defusedxml.common import DefusedXmlException
 
 from app.extraction.extractor import (
     normalize_currency,
@@ -193,6 +194,17 @@ def _parse_flexible_date(raw: str | None) -> date | None:
     return None
 
 
+def _is_defusedxml_error(exc: BaseException) -> bool:
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, DefusedXmlException):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+
 def _read_xlsx_sheets(
     file_path: Path,
     max_rows: int,
@@ -202,6 +214,11 @@ def _read_xlsx_sheets(
     try:
         wb = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
     except Exception as exc:
+        if _is_defusedxml_error(exc):
+            raise SpreadsheetParseError(
+                "UNSAFE_XML",
+                f"XLSX workbook contains disallowed XML constructs: {exc}",
+            ) from exc
         msg = str(exc)
         if "encrypted" in msg.lower() or "password" in msg.lower():
             raise SpreadsheetParseError(
@@ -226,6 +243,15 @@ def _read_xlsx_sheets(
                     )
                 rows.append((row_idx, vals))
             sheets.append((sheet_name, rows))
+    except SpreadsheetParseError:
+        raise
+    except Exception as exc:
+        if _is_defusedxml_error(exc):
+            raise SpreadsheetParseError(
+                "UNSAFE_XML",
+                f"XLSX worksheet contains disallowed XML constructs: {exc}",
+            ) from exc
+        raise SpreadsheetParseError("CORRUPT_FILE", f"Unable to read XLSX workbook: {exc}") from exc
     finally:
         wb.close()
     return sheets
@@ -453,6 +479,27 @@ def _parse_ledger_sheet(
             entry = grouped[group_index[group_key]]
             if line_item is not None:
                 entry["line_items"].append(line_item)
+            # Keep header and invoice total fields that appear only on a later row of the group.
+            for field_name, value in (
+                ("invoice_date", parsed_date),
+                ("invoice_date_raw", date_raw),
+                ("customer_name", customer),
+                ("currency", currency),
+                ("subtotal", subtotal),
+                ("tax", tax),
+                ("discount", discount),
+                ("shipping", shipping),
+                ("total", total),
+            ):
+                if entry[field_name] is None and value is not None:
+                    entry[field_name] = value
+            for u_field in uncertain:
+                if u_field == "invoice_date" and entry["invoice_date"] is not None:
+                    continue
+                if u_field not in entry["uncertain_fields"]:
+                    entry["uncertain_fields"].append(u_field)
+            if entry["invoice_date"] is not None and "invoice_date" in entry["uncertain_fields"]:
+                entry["uncertain_fields"].remove("invoice_date")
             entry["raw_texts"].append(row_text)
             entry["bad_numeric_fields"].update(bad_numeric)
         else:
