@@ -10,7 +10,10 @@ During development of `invoiceproof`, AI coding assistants were used as pair-pro
 
 | Tool | What It Was Used For |
 |---|---|
-| **Google Antigravity (Gemini models)** | Drafting and refactoring backend modules (`app/`), Alembic migrations, React/TypeScript frontend components (`frontend/src/`), automated `pytest` suites (`tests/`), synthetic fixture/evaluation generators (`scripts/generate_eval_data.py`, `scripts/benchmark_validation_5k.py`), security hardening edits, and documentation (`README.md`, `PROMPTS.md`, `docs/evaluation.md`, `docs/AI_DISCLOSURE.md`). Running shell commands, Docker builds, tests, and live evaluation runs. |
+| **Claude (claude.ai)** | Planning the roadmap, drafting and revising the build prompts, generating the sample documents and `scripts/make_samples.py`, and troubleshooting. |
+| **Google Antigravity (Gemini 4 Neon, Carbon, and Helium)** | Design, code, tests, evaluation, and documentation. |
+| **Claude Opus 5.5 (in Antigravity)** | Part of the code review, completed with Gemini 4 Carbon. |
+| **Gemini API (`google-genai`)** | Used inside the application at runtime for extraction and embeddings. |
 
 ### Human Oversight & Verification
 - Architectural constraints, stack choices, and security boundaries (no PyMuPDF, `Decimal` math in code, untrusted document handling, `X-API-Key` auth, `127.0.0.1` port binding, `defusedxml` XLSX parsing, `system_instruction` separation) were defined by the project author in `AGENTS.md` and task prompts.
