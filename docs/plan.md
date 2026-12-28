@@ -1,3 +1,5 @@
+> **Note: Initial Plan.** This document is the **initial architecture and execution plan** written before implementation. The current code differs in several details (for example, additional migrations `0002_processing_events.py` and `0003_candidate_indexes.py`, `system_instruction` separation from `<document>` content, `defusedxml` XLSX hardening, targeted indexed candidate validation, `RQ_JOB_TIMEOUT_SECONDS=7200`, and `GEMINI_MODEL=gemini-3.5-flash-lite`). See [README.md](../README.md) for the current implementation.
+
 # invoiceproof — Architecture & 1-Day Execution Plan
 
 ## 0. Blunt 1-Day Reality Check
