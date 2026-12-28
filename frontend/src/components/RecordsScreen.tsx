@@ -1,22 +1,48 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, listRecords } from "../api";
 import type { ExtractedRecord, RecordFilterQuery } from "../types";
-import { formatMoneyDisplay, humanizeLabel, statusTone } from "../utils/format";
+import {
+  formatMoneyDisplay,
+  getRecordReasonSummary,
+  humanizeCheckKind,
+  humanizeLabel,
+  recordProblemRank,
+} from "../utils/format";
+import {
+  IconClipboardCheck,
+  IconRefresh,
+  IconSliders,
+  IconUpload,
+  IconX,
+} from "./Icons";
+import { AuthRequiredPanel, EmptyState, ErrorPanel, TableSkeleton } from "./StatePanels";
+import { StatusBadge } from "./StatusBadge";
 
 const PAGE_SIZE = 25;
 
-const STATUS_FILTERS = [
-  { value: "", label: "All Records" },
-  { value: "needs_review", label: "Needs Review" },
-  { value: "valid", label: "Valid" },
-  { value: "failed", label: "Extraction Failed" },
-];
+const QUEUE_TABS = [
+  { value: "", label: "All records" },
+  { value: "needs_review", label: "Needs review" },
+  { value: "failed", label: "Failed" },
+  { value: "valid", label: "Verified" },
+] as const;
+
+interface QueueCounts {
+  all: number | null;
+  needs_review: number | null;
+  failed: number | null;
+  valid: number | null;
+}
 
 interface RecordsScreenProps {
   apiKey: string;
   fileFilter: { id: string; filename: string } | null;
   onClearFileFilter: () => void;
   onSelectRecord: (recordId: string) => void;
+  onGoToUpload: () => void;
+  onUnauthorized: () => void;
+  onOpenApiKey: () => void;
+  onNeedsReviewCountChange: (count: number | null) => void;
 }
 
 export function RecordsScreen({
@@ -24,6 +50,10 @@ export function RecordsScreen({
   fileFilter,
   onClearFileFilter,
   onSelectRecord,
+  onGoToUpload,
+  onUnauthorized,
+  onOpenApiKey,
+  onNeedsReviewCountChange,
 }: RecordsScreenProps) {
   const [statusFilter, setStatusFilter] = useState("");
   const [documentType, setDocumentType] = useState("");
@@ -35,17 +65,50 @@ export function RecordsScreen({
   const [dateTo, setDateTo] = useState("");
   const [minTotal, setMinTotal] = useState("");
   const [maxTotal, setMaxTotal] = useState("");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [offset, setOffset] = useState(0);
 
   const [appliedFilters, setAppliedFilters] = useState<RecordFilterQuery>({});
   const [records, setRecords] = useState<ExtractedRecord[]>([]);
   const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<QueueCounts>({
+    all: null,
+    needs_review: null,
+    failed: null,
+    valid: null,
+  });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  const [unauthorized, setUnauthorized] = useState(false);
 
-  const load = useCallback(async () => {
+  const loadCounts = useCallback(async () => {
     if (!apiKey.trim()) return;
+    try {
+      const base = { ...appliedFilters, file_id: fileFilter?.id, limit: 1, offset: 0 };
+      const [allRes, reviewRes, failedRes, validRes] = await Promise.all([
+        listRecords(apiKey, base),
+        listRecords(apiKey, { ...base, status: "needs_review" }),
+        listRecords(apiKey, { ...base, status: "failed" }),
+        listRecords(apiKey, { ...base, status: "valid" }),
+      ]);
+      setCounts({
+        all: allRes.total,
+        needs_review: reviewRes.total,
+        failed: failedRes.total,
+        valid: validRes.total,
+      });
+      if (!fileFilter && Object.keys(appliedFilters).length === 0) {
+        onNeedsReviewCountChange(reviewRes.total);
+      }
+    } catch {
+      // Main load handles errors and 401 state cleanly
+    }
+  }, [apiKey, appliedFilters, fileFilter, onNeedsReviewCountChange]);
+
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!apiKey.trim()) return false;
     setLoading(true);
+    setUnauthorized(false);
     try {
       const data = await listRecords(apiKey, {
         ...appliedFilters,
@@ -57,22 +120,47 @@ export function RecordsScreen({
       setRecords(data.items);
       setTotal(data.total);
       setError(null);
+      if (statusFilter === "needs_review" && !fileFilter && Object.keys(appliedFilters).length === 0) {
+        onNeedsReviewCountChange(data.total);
+      }
+      return true;
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? `${err.code}: ${err.message}`
-          : err instanceof Error
-            ? err.message
-            : "Failed to load records.";
-      setError(msg);
+      if (err instanceof ApiError && err.status === 401) {
+        setUnauthorized(true);
+        setError(null);
+        onUnauthorized();
+      } else if (err instanceof ApiError) {
+        setError({ message: err.message, code: err.code });
+      } else {
+        setError({
+          message: err instanceof Error ? err.message : "Failed to load records.",
+        });
+      }
+      return false;
     } finally {
       setLoading(false);
     }
-  }, [apiKey, appliedFilters, fileFilter?.id, statusFilter, offset]);
+  }, [apiKey, appliedFilters, fileFilter, statusFilter, offset, onUnauthorized, onNeedsReviewCountChange]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    const run = async () => {
+      const ok = await load();
+      if (active && ok) {
+        void loadCounts();
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [load, loadCounts]);
+
+  // Put problems first within the fetched page (API also supports status=needs_review for full server filtering)
+  const orderedRecords = useMemo(() => {
+    if (statusFilter === "valid") return records;
+    return [...records].sort((a, b) => recordProblemRank(a) - recordProblemRank(b));
+  }, [records, statusFilter]);
 
   const handleApplyFilters = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,207 +196,329 @@ export function RecordsScreen({
     }
   };
 
+  const advancedCount = [sourceKind, dateFrom, dateTo, minTotal, maxTotal].filter(Boolean).length;
+  const hasAnyFilter =
+    Boolean(statusFilter) ||
+    Boolean(fileFilter) ||
+    Object.values(appliedFilters).some((v) => v !== undefined && v !== "");
+
   const pageStart = total === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + records.length, total);
 
+  const countForTab = (val: string): number | null => {
+    if (val === "") return counts.all;
+    if (val === "needs_review") return counts.needs_review;
+    if (val === "failed") return counts.failed;
+    if (val === "valid") return counts.valid;
+    return null;
+  };
+
+  if (unauthorized) {
+    return (
+      <div className="page-stack">
+        <header className="page-header">
+          <div>
+            <h1>Review Queue</h1>
+            <p className="page-subtitle">
+              Verify extracted invoices and receipts, resolve arithmetic mismatches, and audit
+              cross-document discrepancies.
+            </p>
+          </div>
+        </header>
+        <AuthRequiredPanel reason="unauthorized" onOpenApiKey={onOpenApiKey} />
+      </div>
+    );
+  }
+
   return (
     <div className="page-stack">
-      <section className="page-header">
+      <header className="page-header">
         <div>
-          <h1>Extracted Records</h1>
+          <h1>Review Queue</h1>
           <p className="page-subtitle">
-            Review extracted invoices and receipts, filter by validation or cross-check status, and
-            open any record to inspect its source and apply corrections.
+            Problems surface first. Select any row to verify extracted figures beside the source
+            document.
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => void load()}>
-            Refresh
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              void load();
+              void loadCounts();
+            }}
+          >
+            <IconRefresh size={14} />
+            <span>Refresh</span>
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onGoToUpload}>
+            <IconUpload size={14} />
+            <span>Upload files</span>
           </button>
         </div>
-      </section>
+      </header>
 
       {fileFilter && (
-        <div className="active-context-bar">
+        <div className="context-strip" role="status">
           <span>
-            Showing records from document: <strong>{fileFilter.filename}</strong>
+            Filtered to source file: <strong>{fileFilter.filename}</strong>
           </span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClearFileFilter}>
-            Show all documents
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onClearFileFilter}>
+            <IconX size={13} />
+            <span>Clear file filter</span>
           </button>
         </div>
       )}
 
-      <section className="card">
-        <div className="filter-pills" role="tablist" aria-label="Record status filter">
-          {STATUS_FILTERS.map((tab) => (
-            <button
-              key={tab.value || "all"}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === tab.value}
-              className={`filter-pill ${statusFilter === tab.value ? "active" : ""}`}
-              onClick={() => {
-                setStatusFilter(tab.value);
-                setOffset(0);
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <section className="panel table-panel">
+        {/* Queue Status Tabs */}
+        <div className="panel-toolbar">
+          <div className="queue-tabs" role="tablist" aria-label="Review queue filter">
+            {QUEUE_TABS.map((tab) => {
+              const cnt = countForTab(tab.value);
+              const isActive = statusFilter === tab.value;
+              return (
+                <button
+                  key={tab.value || "all"}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`queue-tab ${isActive ? "active" : ""}`}
+                  onClick={() => {
+                    setStatusFilter(tab.value);
+                    setOffset(0);
+                  }}
+                >
+                  <span>{tab.label}</span>
+                  {cnt !== null && (
+                    <span
+                      className={`queue-tab-count num ${
+                        tab.value === "needs_review" && cnt > 0
+                          ? "count-warning"
+                          : tab.value === "failed" && cnt > 0
+                            ? "count-danger"
+                            : ""
+                      }`}
+                    >
+                      {cnt}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {!statusFilter && records.length > 0 && (
+            <span className="queue-sort-hint">Ordered: problems first</span>
+          )}
         </div>
 
-        <form className="filters-grid" onSubmit={handleApplyFilters}>
-          <label className="filter-field">
-            <span>Supplier</span>
-            <input
-              type="text"
-              className="input"
-              value={supplier}
-              onChange={(e) => setSupplier(e.target.value)}
-              placeholder="e.g. Padma, Acme"
-            />
-          </label>
-          <label className="filter-field">
-            <span>Invoice #</span>
-            <input
-              type="text"
-              className="input"
-              value={invoiceNumber}
-              onChange={(e) => setInvoiceNumber(e.target.value)}
-              placeholder="e.g. INV-1001"
-            />
-          </label>
-          <label className="filter-field">
-            <span>Document Type</span>
-            <select
-              className="input"
-              value={documentType}
-              onChange={(e) => setDocumentType(e.target.value)}
-            >
-              <option value="">All types</option>
-              <option value="invoice">Invoice</option>
-              <option value="receipt">Receipt</option>
-            </select>
-          </label>
-          <label className="filter-field">
-            <span>Source Format</span>
-            <select
-              className="input"
-              value={sourceKind}
-              onChange={(e) => setSourceKind(e.target.value)}
-            >
-              <option value="">All formats</option>
-              <option value="pdf">PDF</option>
-              <option value="image">Image (JPG/PNG/TIFF)</option>
-              <option value="spreadsheet">Spreadsheet (XLSX/XLS/CSV)</option>
-            </select>
-          </label>
-          <label className="filter-field">
-            <span>Cross-Check</span>
-            <select
-              className="input"
-              value={crosscheckOutcome}
-              onChange={(e) => setCrosscheckOutcome(e.target.value)}
-            >
-              <option value="">Any</option>
-              <option value="discrepancy">Discrepancy</option>
-              <option value="duplicate">Duplicate</option>
-              <option value="matched">Matched</option>
-              <option value="unmatched">Unmatched</option>
-            </select>
-          </label>
-          <label className="filter-field">
-            <span>Date From</span>
-            <input
-              type="date"
-              className="input"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-            />
-          </label>
-          <label className="filter-field">
-            <span>Date To</span>
-            <input
-              type="date"
-              className="input"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-            />
-          </label>
-          <label className="filter-field">
-            <span>Min Total</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              className="input"
-              value={minTotal}
-              onChange={(e) => setMinTotal(e.target.value)}
-              placeholder="0.00"
-            />
-          </label>
-          <label className="filter-field">
-            <span>Max Total</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              className="input"
-              value={maxTotal}
-              onChange={(e) => setMaxTotal(e.target.value)}
-              placeholder="10000.00"
-            />
-          </label>
-          <div className="filter-actions">
-            <button type="submit" className="btn btn-primary btn-sm">
-              Apply Filters
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={handleResetFilters}
-            >
-              Reset
-            </button>
+        {/* Structured Filters */}
+        <form className="filter-bar" onSubmit={handleApplyFilters}>
+          <div className="filter-bar-primary">
+            <label className="filter-field">
+              <span>Supplier</span>
+              <input
+                type="text"
+                className="input input-sm"
+                value={supplier}
+                onChange={(e) => setSupplier(e.target.value)}
+                placeholder="Filter supplier…"
+              />
+            </label>
+            <label className="filter-field">
+              <span>Invoice #</span>
+              <input
+                type="text"
+                className="input input-sm num"
+                value={invoiceNumber}
+                onChange={(e) => setInvoiceNumber(e.target.value)}
+                placeholder="e.g. POS-1001"
+              />
+            </label>
+            <label className="filter-field">
+              <span>Cross-check</span>
+              <select
+                className="input input-sm"
+                value={crosscheckOutcome}
+                onChange={(e) => setCrosscheckOutcome(e.target.value)}
+              >
+                <option value="">Any outcome</option>
+                <option value="discrepancy">Discrepancy</option>
+                <option value="duplicate">Duplicate</option>
+                <option value="matched">Matched</option>
+                <option value="unmatched">Unmatched</option>
+              </select>
+            </label>
+            <label className="filter-field">
+              <span>Type</span>
+              <select
+                className="input input-sm"
+                value={documentType}
+                onChange={(e) => setDocumentType(e.target.value)}
+              >
+                <option value="">All types</option>
+                <option value="invoice">Invoice</option>
+                <option value="receipt">Receipt</option>
+              </select>
+            </label>
+
+            <div className="filter-bar-actions">
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm ${showAdvancedFilters || advancedCount > 0 ? "btn-active" : ""}`}
+                aria-expanded={showAdvancedFilters}
+                onClick={() => setShowAdvancedFilters((v) => !v)}
+              >
+                <IconSliders size={14} />
+                <span>More{advancedCount > 0 ? ` (${advancedCount})` : ""}</span>
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm">
+                Apply
+              </button>
+              {hasAnyFilter && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleResetFilters}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
+
+          {showAdvancedFilters && (
+            <div className="filter-bar-secondary">
+              <label className="filter-field">
+                <span>Source format</span>
+                <select
+                  className="input input-sm"
+                  value={sourceKind}
+                  onChange={(e) => setSourceKind(e.target.value)}
+                >
+                  <option value="">All formats</option>
+                  <option value="pdf">PDF</option>
+                  <option value="image">Image (JPG/PNG/TIFF)</option>
+                  <option value="spreadsheet">Spreadsheet (XLSX/XLS/CSV)</option>
+                </select>
+              </label>
+              <label className="filter-field">
+                <span>Date from</span>
+                <input
+                  type="date"
+                  className="input input-sm num"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                />
+              </label>
+              <label className="filter-field">
+                <span>Date to</span>
+                <input
+                  type="date"
+                  className="input input-sm num"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                />
+              </label>
+              <label className="filter-field">
+                <span>Min total</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="input input-sm num align-right"
+                  value={minTotal}
+                  onChange={(e) => setMinTotal(e.target.value)}
+                  placeholder="0.00"
+                />
+              </label>
+              <label className="filter-field">
+                <span>Max total</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="input input-sm num align-right"
+                  value={maxTotal}
+                  onChange={(e) => setMaxTotal(e.target.value)}
+                  placeholder="10,000.00"
+                />
+              </label>
+            </div>
+          )}
         </form>
 
         {error && (
-          <div className="alert alert-danger" role="alert">
-            {error}
+          <div className="panel-alert-wrap">
+            <ErrorPanel
+              title="Could not load records"
+              message={error.message}
+              code={error.code}
+              onRetry={() => void load()}
+            />
           </div>
         )}
 
         {loading ? (
-          <div className="state-box">Loading extracted records…</div>
-        ) : records.length === 0 ? (
-          <div className="state-box">
-            No records match the current filters. Try clearing filters or uploading documents.
-          </div>
+          <TableSkeleton rows={7} cols={6} />
+        ) : orderedRecords.length === 0 ? (
+          <EmptyState
+            icon={<IconClipboardCheck size={22} />}
+            title={
+              statusFilter === "needs_review"
+                ? "Review queue is clear"
+                : hasAnyFilter
+                  ? "No matching records"
+                  : "No extracted records yet"
+            }
+            description={
+              statusFilter === "needs_review"
+                ? "All processed invoices and receipts currently pass validation and cross-checks."
+                : hasAnyFilter
+                  ? "Adjust or reset your active filters to see other processed records."
+                  : "Upload PDFs, scanned images, or spreadsheets to start extracting and verifying financial data."
+            }
+            action={
+              hasAnyFilter ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleResetFilters}
+                >
+                  Reset filters
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" onClick={onGoToUpload}>
+                  <IconUpload size={14} />
+                  <span>Upload documents</span>
+                </button>
+              )
+            }
+          />
         ) : (
           <>
             <div className="table-wrap">
               <table className="data-table clickable-rows">
                 <thead>
                   <tr>
-                    <th>Supplier &amp; Customer</th>
-                    <th>Invoice # / Date</th>
-                    <th>Type</th>
+                    <th style={{ width: "136px" }}>Status</th>
+                    <th>Supplier &amp; invoice</th>
+                    <th>Reason / findings</th>
+                    <th style={{ width: "148px" }}>Cross-check</th>
                     <th>Source</th>
-                    <th className="align-right">Total</th>
-                    <th>Validation</th>
-                    <th>Cross-Check</th>
+                    <th className="align-right" style={{ width: "144px" }}>
+                      Amount
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {records.map((rec) => {
-                    const errorCount = rec.validation_issues.filter(
-                      (i) => i.severity === "error",
-                    ).length;
-                    const warnCount = rec.validation_issues.length - errorCount;
+                  {orderedRecords.map((rec) => {
+                    const reason = getRecordReasonSummary(rec);
                     const primaryCc =
                       rec.cross_checks.find((c) => c.outcome === "discrepancy") ??
                       rec.cross_checks.find((c) => c.outcome === "duplicate") ??
                       rec.cross_checks[0];
+
                     const locationLabel = rec.sheet_name
                       ? `${rec.sheet_name}${rec.row_number ? ` · row ${rec.row_number}` : ""}`
                       : rec.page_start
@@ -317,9 +527,20 @@ export function RecordsScreen({
                           : `p. ${rec.page_start}`
                         : `seg #${rec.segment_index + 1}`;
 
+                    const hasError =
+                      rec.extraction_status === "failed" ||
+                      rec.validation_issues.some((i) => i.severity === "error") ||
+                      primaryCc?.outcome === "discrepancy";
+
+                    const rowStatus =
+                      rec.extraction_status === "failed" ? "failed" : rec.validation_status;
+                    const rowTone =
+                      rowStatus === "needs_review" && hasError ? "danger" : undefined;
+
                     return (
                       <tr
                         key={rec.id}
+                        className={hasError ? "row-flagged" : ""}
                         tabIndex={0}
                         onClick={() => onSelectRecord(rec.id)}
                         onKeyDown={(e) => {
@@ -330,29 +551,52 @@ export function RecordsScreen({
                         }}
                       >
                         <td>
+                          <div className="status-cell">
+                            <StatusBadge status={rowStatus} tone={rowTone} compact />
+                            {rec.is_manually_corrected && (
+                              <span className="cell-subtag">Edited</span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td>
                           <div className="cell-primary">
                             {rec.supplier_name || <span className="muted">Unknown supplier</span>}
                           </div>
-                          {rec.customer_name && (
-                            <div className="cell-secondary">To: {rec.customer_name}</div>
-                          )}
-                        </td>
-                        <td>
-                          <div className="cell-primary num">
-                            {rec.invoice_number || <span className="muted">—</span>}
-                          </div>
                           <div className="cell-secondary num">
-                            {rec.invoice_date || rec.invoice_date_raw || "No date"}
+                            <span>{rec.invoice_number || "No invoice #"}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{rec.invoice_date || rec.invoice_date_raw || "No date"}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="capitalize">{humanizeLabel(rec.document_type)}</span>
                           </div>
                         </td>
+
                         <td>
-                          <span className="pill pill-neutral">
-                            {humanizeLabel(rec.document_type)}
-                          </span>
-                          {rec.is_manually_corrected && (
-                            <span className="pill pill-info pill-inline">edited</span>
+                          <div className={`reason-text reason-${reason.tone}`}>
+                            {reason.primary}
+                          </div>
+                          {reason.secondaryCount > 0 && (
+                            <div className="cell-secondary num">
+                              +{reason.secondaryCount} more finding
+                              {reason.secondaryCount === 1 ? "" : "s"}
+                            </div>
                           )}
                         </td>
+
+                        <td>
+                          {primaryCc ? (
+                            <div className="status-cell">
+                              <StatusBadge status={primaryCc.outcome} compact />
+                              <span className="cell-secondary">
+                                {humanizeCheckKind(primaryCc.check_kind)}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
+
                         <td>
                           <div className="cell-primary truncate" title={rec.original_filename}>
                             {rec.original_filename}
@@ -361,40 +605,9 @@ export function RecordsScreen({
                             {rec.source_kind} · {locationLabel}
                           </div>
                         </td>
-                        <td className="align-right num">
+
+                        <td className="align-right num amount-cell">
                           <strong>{formatMoneyDisplay(rec.total, rec.currency)}</strong>
-                        </td>
-                        <td>
-                          <span
-                            className={`pill pill-${statusTone(
-                              rec.extraction_status === "failed" ? "failed" : rec.validation_status,
-                            )}`}
-                          >
-                            {rec.extraction_status === "failed"
-                              ? "extraction failed"
-                              : humanizeLabel(rec.validation_status)}
-                          </span>
-                          {(errorCount > 0 || warnCount > 0) && (
-                            <div className="cell-secondary">
-                              {errorCount > 0 ? `${errorCount} err` : ""}
-                              {errorCount > 0 && warnCount > 0 ? " · " : ""}
-                              {warnCount > 0 ? `${warnCount} warn` : ""}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          {primaryCc ? (
-                            <div>
-                              <span className={`pill pill-${statusTone(primaryCc.outcome)}`}>
-                                {humanizeLabel(primaryCc.outcome)}
-                              </span>
-                              <div className="cell-secondary">
-                                {humanizeLabel(primaryCc.check_kind)}
-                              </div>
-                            </div>
-                          ) : (
-                            <span className="muted">—</span>
-                          )}
                         </td>
                       </tr>
                     );

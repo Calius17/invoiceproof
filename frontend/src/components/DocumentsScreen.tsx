@@ -6,13 +6,15 @@ import {
   formatDateTime,
   humanizeLabel,
   isActiveDocStatus,
-  statusTone,
 } from "../utils/format";
+import { IconCheckCircle, IconDownload, IconFiles, IconRefresh, IconUpload } from "./Icons";
+import { AuthRequiredPanel, EmptyState, ErrorPanel, TableSkeleton } from "./StatePanels";
+import { StatusBadge } from "./StatusBadge";
 
 const STATUS_TABS = [
   { value: "", label: "All" },
   { value: "completed", label: "Completed" },
-  { value: "partial_failed", label: "Partial Failed" },
+  { value: "partial_failed", label: "Partial failure" },
   { value: "failed", label: "Failed" },
   { value: "queued", label: "Queued" },
   { value: "parsing", label: "Parsing" },
@@ -27,6 +29,8 @@ interface DocumentsScreenProps {
   onOpenDocumentRecords: (fileId: string, filename: string) => void;
   onGoToUpload: () => void;
   onActiveCountChange: (count: number) => void;
+  onUnauthorized: () => void;
+  onOpenApiKey: () => void;
 }
 
 export function DocumentsScreen({
@@ -34,13 +38,16 @@ export function DocumentsScreen({
   onOpenDocumentRecords,
   onGoToUpload,
   onActiveCountChange,
+  onUnauthorized,
+  onOpenApiKey,
 }: DocumentsScreenProps) {
   const [statusFilter, setStatusFilter] = useState("");
   const [offset, setOffset] = useState(0);
   const [documents, setDocuments] = useState<DocumentStatus[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  const [unauthorized, setUnauthorized] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
@@ -56,18 +63,23 @@ export function DocumentsScreen({
       setTotal(data.total);
       onActiveCountChange(data.items.filter((d) => isActiveDocStatus(d.status)).length);
       setError(null);
+      setUnauthorized(false);
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? `${err.code}: ${err.message}`
-          : err instanceof Error
-            ? err.message
-            : "Failed to load documents.";
-      setError(msg);
+      if (err instanceof ApiError && err.status === 401) {
+        setUnauthorized(true);
+        setError(null);
+        onUnauthorized();
+      } else if (err instanceof ApiError) {
+        setError({ message: err.message, code: err.code });
+      } else {
+        setError({
+          message: err instanceof Error ? err.message : "Failed to load documents.",
+        });
+      }
     } finally {
       setLoading(false);
     }
-  }, [apiKey, statusFilter, offset, onActiveCountChange]);
+  }, [apiKey, statusFilter, offset, onActiveCountChange, onUnauthorized]);
 
   useEffect(() => {
     setLoading(true);
@@ -75,12 +87,13 @@ export function DocumentsScreen({
   }, [load]);
 
   useEffect(() => {
+    if (unauthorized) return;
     if (!documents.some((d) => isActiveDocStatus(d.status))) return;
     const timer = window.setInterval(() => {
       void load();
     }, 2000);
     return () => window.clearInterval(timer);
-  }, [documents, load]);
+  }, [documents, load, unauthorized]);
 
   const handleReprocess = async (doc: DocumentStatus, mode: "failed_only" | "full") => {
     setBusyId(doc.id);
@@ -89,17 +102,19 @@ export function DocumentsScreen({
     try {
       const res = await reprocessDocument(doc.id, apiKey, { mode, overwrite_manual: false });
       setActionNotice(
-        `Queued attempt #${res.attempt} for "${doc.original_filename}" (${humanizeLabel(mode)}).`,
+        `Queued attempt #${res.attempt} for “${doc.original_filename}” (${humanizeLabel(mode)}).`,
       );
       await load();
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? `${err.code}: ${err.message}`
-          : err instanceof Error
-            ? err.message
-            : "Failed to reprocess document.";
-      setError(msg);
+      if (err instanceof ApiError && err.status === 401) {
+        setUnauthorized(true);
+        onUnauthorized();
+        return;
+      }
+      setError({
+        message: err instanceof Error ? err.message : "Failed to reprocess document.",
+        code: err instanceof ApiError ? err.code : undefined,
+      });
     } finally {
       setBusyId(null);
     }
@@ -111,13 +126,15 @@ export function DocumentsScreen({
     try {
       await downloadDocumentFile(doc.id, doc.original_filename, apiKey);
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? `${err.code}: ${err.message}`
-          : err instanceof Error
-            ? err.message
-            : "Download failed.";
-      setError(msg);
+      if (err instanceof ApiError && err.status === 401) {
+        setUnauthorized(true);
+        onUnauthorized();
+        return;
+      }
+      setError({
+        message: err instanceof Error ? err.message : "Download failed.",
+        code: err instanceof ApiError ? err.code : undefined,
+      });
     } finally {
       setBusyId(null);
     }
@@ -126,59 +143,120 @@ export function DocumentsScreen({
   const pageStart = total === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + documents.length, total);
 
+  if (unauthorized) {
+    return (
+      <div className="page-stack">
+        <header className="page-header">
+          <div>
+            <h1>Documents</h1>
+            <p className="page-subtitle">
+              Track uploaded source files, page/sheet progress, job history, and retries.
+            </p>
+          </div>
+        </header>
+        <AuthRequiredPanel reason="unauthorized" onOpenApiKey={onOpenApiKey} />
+      </div>
+    );
+  }
+
   return (
     <div className="page-stack">
-      <section className="page-header">
+      <header className="page-header">
         <div>
-          <h1>Uploaded Documents</h1>
+          <h1>Documents</h1>
           <p className="page-subtitle">
-            Monitor file ingestion status, page/sheet progress, job attempts, and retry failed jobs.
+            Monitor source file ingestion, page/sheet progress, job attempts, and failed-job
+            reprocessing.
           </p>
         </div>
         <div className="header-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => void load()}>
-            Refresh
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void load()}>
+            <IconRefresh size={14} />
+            <span>Refresh</span>
           </button>
-          <button type="button" className="btn btn-primary" onClick={onGoToUpload}>
-            Upload Files
+          <button type="button" className="btn btn-primary btn-sm" onClick={onGoToUpload}>
+            <IconUpload size={14} />
+            <span>Upload files</span>
           </button>
         </div>
-      </section>
+      </header>
 
-      <section className="card">
-        <div className="filter-pills" role="tablist" aria-label="Document status filter">
-          {STATUS_TABS.map((tab) => (
-            <button
-              key={tab.value || "all"}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === tab.value}
-              className={`filter-pill ${statusFilter === tab.value ? "active" : ""}`}
-              onClick={() => {
-                setStatusFilter(tab.value);
-                setOffset(0);
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
+      <section className="panel table-panel">
+        <div className="panel-toolbar">
+          <div className="queue-tabs" role="tablist" aria-label="Document status filter">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.value || "all"}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === tab.value}
+                className={`queue-tab ${statusFilter === tab.value ? "active" : ""}`}
+                onClick={() => {
+                  setStatusFilter(tab.value);
+                  setOffset(0);
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {actionNotice && <div className="alert alert-info">{actionNotice}</div>}
+        {actionNotice && (
+          <div className="panel-alert-wrap">
+            <div className="inline-notice inline-notice-success" role="status">
+              <IconCheckCircle size={15} />
+              <span>{actionNotice}</span>
+            </div>
+          </div>
+        )}
+
         {error && (
-          <div className="alert alert-danger" role="alert">
-            {error}
+          <div className="panel-alert-wrap">
+            <ErrorPanel
+              title="Could not load documents"
+              message={error.message}
+              code={error.code}
+              onRetry={() => void load()}
+            />
           </div>
         )}
 
         {loading ? (
-          <div className="state-box">Loading documents…</div>
+          <TableSkeleton rows={6} cols={7} />
         ) : documents.length === 0 ? (
-          <div className="state-box">
-            {statusFilter
-              ? `No documents with status "${humanizeLabel(statusFilter)}".`
-              : "No documents uploaded yet."}
-          </div>
+          <EmptyState
+            icon={<IconFiles size={22} />}
+            title={
+              statusFilter
+                ? `No ${humanizeLabel(statusFilter)} documents`
+                : "No documents uploaded yet"
+            }
+            description={
+              statusFilter
+                ? "Switch to All to see documents in other processing states."
+                : "Upload invoices, receipts, scans, or spreadsheets to begin ingestion."
+            }
+            action={
+              statusFilter ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setStatusFilter("");
+                    setOffset(0);
+                  }}
+                >
+                  Show all documents
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" onClick={onGoToUpload}>
+                  <IconUpload size={14} />
+                  <span>Upload files</span>
+                </button>
+              )
+            }
+          />
         ) : (
           <>
             <div className="table-wrap">
@@ -186,12 +264,16 @@ export function DocumentsScreen({
                 <thead>
                   <tr>
                     <th>Document</th>
-                    <th>Status</th>
-                    <th>Units</th>
-                    <th>Records</th>
-                    <th>Latest Job</th>
-                    <th>Updated</th>
-                    <th className="align-right">Actions</th>
+                    <th style={{ width: "140px" }}>Status</th>
+                    <th style={{ width: "160px" }}>Progress</th>
+                    <th className="align-right" style={{ width: "120px" }}>
+                      Records
+                    </th>
+                    <th style={{ width: "165px" }}>Latest job</th>
+                    <th style={{ width: "155px" }}>Updated</th>
+                    <th className="align-right" style={{ width: "220px" }}>
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -200,48 +282,70 @@ export function DocumentsScreen({
                     const isActive = isActiveDocStatus(doc.status);
                     const canRetryFailed =
                       doc.status === "failed" || doc.status === "partial_failed";
+                    const totalUnits = doc.total_units ?? 0;
+                    const pct =
+                      doc.status === "completed"
+                        ? 100
+                        : totalUnits > 0
+                          ? Math.min(100, Math.round((doc.processed_units / totalUnits) * 100))
+                          : isActive
+                            ? 15
+                            : 0;
 
                     return (
                       <tr key={doc.id}>
                         <td>
                           <div className="cell-primary">{doc.original_filename}</div>
-                          <div className="cell-secondary">
+                          <div className="cell-secondary num">
                             {doc.source_kind} · {doc.file_ext.toUpperCase()} ·{" "}
                             {formatBytes(doc.size_bytes)}
                           </div>
                           {doc.error_message && (
-                            <div className="cell-error">
-                              {doc.error_code}: {doc.error_message}
-                            </div>
+                            <div className="cell-error">{doc.error_message}</div>
                           )}
                         </td>
                         <td>
-                          <span className={`pill pill-${statusTone(doc.status)}`}>
-                            {humanizeLabel(doc.status)}
-                          </span>
+                          <StatusBadge status={doc.status} compact />
                         </td>
-                        <td className="num">
-                          {doc.processed_units}/{doc.total_units ?? "—"}
-                        </td>
-                        <td className="num">
-                          <span>{doc.record_count}</span>
-                          {doc.needs_review_count > 0 && (
-                            <span className="pill pill-warning pill-inline">
-                              {doc.needs_review_count} review
+                        <td>
+                          <div className="progress-cell">
+                            <div className="progress-track">
+                              <div
+                                className={`progress-fill fill-${
+                                  doc.status === "completed"
+                                    ? "success"
+                                    : doc.status === "failed"
+                                      ? "danger"
+                                      : doc.status === "partial_failed"
+                                        ? "warning"
+                                        : "info"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="cell-secondary num">
+                              {doc.processed_units}/{doc.total_units ?? "—"} units
                             </span>
+                          </div>
+                        </td>
+                        <td className="align-right num">
+                          <strong>{doc.record_count}</strong>
+                          {doc.needs_review_count > 0 && (
+                            <div className="cell-warn-inline">
+                              {doc.needs_review_count} review
+                            </div>
                           )}
                         </td>
                         <td>
                           {latestJob ? (
                             <div>
-                              <div className="cell-secondary">
-                                Attempt #{latestJob.attempt} · {humanizeLabel(latestJob.state)}
+                              <div className="cell-primary num">
+                                Attempt #{latestJob.attempt}
                               </div>
-                              {latestJob.stage && (
-                                <div className="cell-secondary">
-                                  Stage: {humanizeLabel(latestJob.stage)}
-                                </div>
-                              )}
+                              <div className="cell-secondary">
+                                {humanizeLabel(latestJob.state)}
+                                {latestJob.stage ? ` · ${humanizeLabel(latestJob.stage)}` : ""}
+                              </div>
                             </div>
                           ) : (
                             <span className="muted">—</span>
@@ -252,7 +356,7 @@ export function DocumentsScreen({
                           {doc.record_count > 0 && (
                             <button
                               type="button"
-                              className="btn btn-secondary btn-sm"
+                              className="btn btn-secondary btn-xs"
                               onClick={() => onOpenDocumentRecords(doc.id, doc.original_filename)}
                             >
                               Records
@@ -261,7 +365,7 @@ export function DocumentsScreen({
                           {canRetryFailed && (
                             <button
                               type="button"
-                              className="btn btn-primary btn-sm"
+                              className="btn btn-primary btn-xs"
                               disabled={busyId === doc.id}
                               onClick={() => void handleReprocess(doc, "failed_only")}
                             >
@@ -271,7 +375,7 @@ export function DocumentsScreen({
                           {!isActive && !canRetryFailed && (
                             <button
                               type="button"
-                              className="btn btn-ghost btn-sm"
+                              className="btn btn-ghost btn-xs"
                               disabled={busyId === doc.id}
                               onClick={() => void handleReprocess(doc, "full")}
                               title="Force full reprocessing (preserves manually corrected records)"
@@ -281,11 +385,13 @@ export function DocumentsScreen({
                           )}
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm"
+                            className="icon-btn-sm"
                             disabled={busyId === doc.id}
+                            title={`Download ${doc.original_filename}`}
+                            aria-label={`Download ${doc.original_filename}`}
                             onClick={() => void handleDownload(doc)}
                           >
-                            Download
+                            <IconDownload size={14} />
                           </button>
                         </td>
                       </tr>
