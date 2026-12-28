@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_MODEL")
+    gemini_vision_model: str = Field(default="", alias="GEMINI_VISION_MODEL")
     gemini_embedding_model: str = Field(
         default="gemini-embedding-001",
         alias="GEMINI_EMBEDDING_MODEL",
@@ -52,8 +53,42 @@ class Settings(BaseSettings):
 
     upload_dir: str = Field(default="/data/uploads", alias="UPLOAD_DIR")
     max_upload_mb: int = Field(default=100, ge=1, alias="MAX_UPLOAD_MB")
+    max_files_per_upload: int = Field(default=50, ge=1, alias="MAX_FILES_PER_UPLOAD")
     max_pages_per_file: int = Field(default=1200, ge=1, alias="MAX_PAGES_PER_FILE")
+    max_pages_per_invoice: int = Field(default=15, ge=1, alias="MAX_PAGES_PER_INVOICE")
+    max_archive_uncompressed_mb: int = Field(
+        default=200,
+        ge=1,
+        alias="MAX_ARCHIVE_UNCOMPRESSED_MB",
+    )
+    max_archive_expansion_ratio: float = Field(
+        default=100.0,
+        ge=1.0,
+        alias="MAX_ARCHIVE_EXPANSION_RATIO",
+    )
+    max_archive_entries: int = Field(default=2000, ge=1, alias="MAX_ARCHIVE_ENTRIES")
+    max_spreadsheet_rows: int = Field(default=50000, ge=1, alias="MAX_SPREADSHEET_ROWS")
     pdf_parse_window_pages: int = Field(default=25, ge=1, alias="PDF_PARSE_WINDOW_PAGES")
+    ocr_min_digital_chars: int = Field(default=40, ge=0, alias="OCR_MIN_DIGITAL_CHARS")
+    ocr_render_dpi: int = Field(default=200, ge=72, le=400, alias="OCR_RENDER_DPI")
+    ocr_vision_fallback_threshold: float = Field(
+        default=70.0,
+        ge=0.0,
+        le=100.0,
+        alias="OCR_VISION_FALLBACK_THRESHOLD",
+    )
+    ocr_numeric_confidence_threshold: float = Field(
+        default=80.0,
+        ge=0.0,
+        le=100.0,
+        alias="OCR_NUMERIC_CONFIDENCE_THRESHOLD",
+    )
+    vision_max_pages_per_job: int = Field(default=25, ge=0, alias="VISION_MAX_PAGES_PER_JOB")
+    vision_max_pages_per_invoice: int = Field(
+        default=3,
+        ge=1,
+        alias="VISION_MAX_PAGES_PER_INVOICE",
+    )
 
     extraction_prompt_path: str = Field(
         default="app/prompts/extraction.md",
@@ -65,8 +100,16 @@ class Settings(BaseSettings):
     )
 
     @property
+    def effective_vision_model(self) -> str:
+        return self.gemini_vision_model.strip() or self.gemini_model
+
+    @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def max_archive_uncompressed_bytes(self) -> int:
+        return self.max_archive_uncompressed_mb * 1024 * 1024
 
     @property
     def cors_origin_list(self) -> list[str]:

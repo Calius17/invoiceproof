@@ -33,8 +33,13 @@ class TransientExtractionError(ExtractionClientError):
 class GenAIClient(Protocol):
     """Minimal protocol implemented by GoogleGenAIClient and FakeGenAIClient."""
 
-    def extract_invoice(self, prompt: str) -> LLMExtractionResult:
-        """Send prompt and return a validated structured extraction payload."""
+    def extract_invoice(
+        self,
+        prompt: str,
+        *,
+        images: list[tuple[bytes, str]] | None = None,
+    ) -> LLMExtractionResult:
+        """Send prompt (and optional page images) and return a validated structured payload."""
         ...
 
 
@@ -118,19 +123,41 @@ class GoogleGenAIClient:
             return min(max_wait, max(retry_after, jittered))
         return jittered
 
-    def extract_invoice(self, prompt: str) -> LLMExtractionResult:
-        """Call Gemini structured output with retries on 429/5xx/timeouts."""
+    def extract_invoice(
+        self,
+        prompt: str,
+        *,
+        images: list[tuple[bytes, str]] | None = None,
+    ) -> LLMExtractionResult:
+        """Call Gemini structured output (text or multimodal vision) with retries on 429/5xx/timeouts."""
         client = self._get_client()
         max_retries = self._settings.gemini_max_retries
         last_exc: Exception | None = None
+
+        use_vision = bool(images)
+        model_name = (
+            self._settings.effective_vision_model
+            if use_vision
+            else self._settings.gemini_model
+        )
+        if use_vision and images:
+            contents: Any = [
+                prompt,
+                *[
+                    types.Part.from_bytes(data=img_bytes, mime_type=mime_type)
+                    for img_bytes, mime_type in images
+                ],
+            ]
+        else:
+            contents = prompt
 
         for attempt in range(max_retries + 1):
             self._wait_for_pacing()
             self._last_request_at = self._monotonic()
             try:
                 response = client.models.generate_content(
-                    model=self._settings.gemini_model,
-                    contents=prompt,
+                    model=model_name,
+                    contents=contents,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
                         response_schema=LLMExtractionResult,
@@ -176,15 +203,26 @@ class FakeGenAIClient:
 
     def __init__(
         self,
-        response: LLMExtractionResult | Callable[[str], LLMExtractionResult] | None = None,
+        response: LLMExtractionResult | Callable[..., LLMExtractionResult] | None = None,
     ) -> None:
         self._response = response
         self.calls: list[str] = []
+        self.vision_calls: list[int] = []
 
-    def extract_invoice(self, prompt: str) -> LLMExtractionResult:
+    def extract_invoice(
+        self,
+        prompt: str,
+        *,
+        images: list[tuple[bytes, str]] | None = None,
+    ) -> LLMExtractionResult:
         self.calls.append(prompt)
+        if images:
+            self.vision_calls.append(len(images))
         if callable(self._response):
-            return self._response(prompt)
+            try:
+                return self._response(prompt, images=images)
+            except TypeError:
+                return self._response(prompt)
         if isinstance(self._response, LLMExtractionResult):
             return self._response
         return self._heuristic_extract(prompt)

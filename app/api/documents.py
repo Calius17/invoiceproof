@@ -14,7 +14,7 @@ from app.api.deps import EnqueueFn, get_enqueue_fn, require_api_key
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import ProcessingJob, Record, SourceFile
-from app.parsing.sniff import UploadValidationError, save_validated_pdf_upload
+from app.parsing.sniff import UploadValidationError, save_validated_upload
 from app.schemas import (
     DocumentListResponse,
     DocumentResultResponse,
@@ -79,6 +79,8 @@ def _to_record_response(record: Record, original_filename: str) -> RecordRespons
         source_kind=record.source_kind,
         page_start=record.page_start,
         page_end=record.page_end,
+        sheet_name=record.sheet_name,
+        row_number=record.row_number,
         document_type=record.document_type,
         extraction_mode=record.extraction_mode,
         extraction_status=record.extraction_status,
@@ -122,7 +124,7 @@ async def upload_documents(
     settings: Settings = Depends(get_settings),
     enqueue_fn: EnqueueFn = Depends(get_enqueue_fn),
 ) -> DocumentUploadResponse:
-    """Accept one or more digital PDF uploads and enqueue background extraction jobs."""
+    """Accept one or more PDF, image (JPG/PNG/TIFF), or spreadsheet (XLSX/XLS/CSV) uploads."""
     uploads: list[UploadFile] = []
     if file is not None:
         uploads.append(file)
@@ -131,25 +133,54 @@ async def upload_documents(
     if not uploads:
         raise UploadValidationError(
             code="MISSING_FILE",
-            message="Provide at least one digital PDF in multipart form field 'file' or 'files'.",
+            message="Provide at least one file in multipart form field 'file' or 'files'.",
+            status_code=400,
+        )
+    if len(uploads) > settings.max_files_per_upload:
+        raise UploadValidationError(
+            code="TOO_MANY_FILES",
+            message=f"Upload contains {len(uploads)} files, exceeding limit of {settings.max_files_per_upload}.",
             status_code=400,
         )
 
     items: list[DocumentUploadItem] = []
+    is_batch = len(uploads) > 1
 
     for upload in uploads:
-        saved = await save_validated_pdf_upload(
-            upload,
-            upload_dir=settings.upload_path,
-            max_upload_bytes=settings.max_upload_bytes,
-        )
+        try:
+            saved = await save_validated_upload(
+                upload,
+                upload_dir=settings.upload_path,
+                max_upload_bytes=settings.max_upload_bytes,
+                max_archive_uncompressed_bytes=settings.max_archive_uncompressed_bytes,
+                max_archive_expansion_ratio=settings.max_archive_expansion_ratio,
+                max_archive_entries=settings.max_archive_entries,
+            )
+        except UploadValidationError as exc:
+            if not is_batch:
+                raise
+            items.append(
+                DocumentUploadItem(
+                    id=None,
+                    original_filename=upload.filename or "unknown",
+                    source_kind=None,
+                    status="failed",
+                    job_id=None,
+                    deduplicated=False,
+                    error_code=exc.code,
+                    error_message=exc.message,
+                )
+            )
+            continue
 
         if not force:
             existing = db.scalar(
                 select(SourceFile)
                 .where(
                     SourceFile.sha256 == saved.sha256,
-                    SourceFile.status.in_(["queued", "parsing", "extracting", "completed"]),
+                    SourceFile.status.in_(
+                        ["queued", "parsing", "extracting", "completed", "partial_failed"]
+                    ),
                 )
                 .order_by(SourceFile.created_at.desc())
                 .limit(1)
@@ -228,7 +259,7 @@ async def upload_documents(
             )
         )
 
-    primary = items[0]
+    primary = next((item for item in items if item.id is not None), items[0])
     return DocumentUploadResponse(
         id=primary.id,
         original_filename=primary.original_filename,
@@ -236,6 +267,8 @@ async def upload_documents(
         status=primary.status,
         job_id=primary.job_id,
         deduplicated=primary.deduplicated,
+        error_code=primary.error_code,
+        error_message=primary.error_message,
         documents=items,
     )
 

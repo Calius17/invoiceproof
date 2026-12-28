@@ -90,11 +90,20 @@ def test_upload_rejects_renamed_program_pdf_and_non_pdf(api_client: TestClient) 
     assert resp_magic.status_code == 400
     assert resp_magic.json()["error"]["code"] == "UNSUPPORTED_FILE_TYPE"
 
-    # Non-PDF extension rejected on digital PDF thin path
-    resp_ext = api_client.post(
+    # Empty CSV is rejected with EMPTY_FILE
+    resp_empty = api_client.post(
         "/documents",
         headers=headers,
         files={"file": ("15_empty.csv", b"", "text/csv")},
+    )
+    assert resp_empty.status_code == 400
+    assert resp_empty.json()["error"]["code"] == "EMPTY_FILE"
+
+    # Unsupported extension is rejected with UNSUPPORTED_FILE_TYPE
+    resp_ext = api_client.post(
+        "/documents",
+        headers=headers,
+        files={"file": ("notes.docx", b"PK\x03\x04fake", "application/octet-stream")},
     )
     assert resp_ext.status_code == 400
     assert resp_ext.json()["error"]["code"] == "UNSUPPORTED_FILE_TYPE"

@@ -137,21 +137,25 @@ class HealthResponse(BaseModel):
 
 
 class DocumentUploadItem(BaseModel):
-    id: uuid.UUID
+    id: uuid.UUID | None = None
     original_filename: str
-    source_kind: str
+    source_kind: str | None = None
     status: str
     job_id: uuid.UUID | None = None
     deduplicated: bool = False
+    error_code: str | None = None
+    error_message: str | None = None
 
 
 class DocumentUploadResponse(BaseModel):
-    id: uuid.UUID
+    id: uuid.UUID | None = None
     original_filename: str
-    source_kind: str
+    source_kind: str | None = None
     status: str
     job_id: uuid.UUID | None = None
     deduplicated: bool = False
+    error_code: str | None = None
+    error_message: str | None = None
     documents: list[DocumentUploadItem] = Field(default_factory=list)
 
 
@@ -209,6 +213,8 @@ class RecordResponse(BaseModel):
     source_kind: str
     page_start: int | None = None
     page_end: int | None = None
+    sheet_name: str | None = None
+    row_number: int | None = None
     document_type: str
     extraction_mode: str
     extraction_status: str
