@@ -8,6 +8,8 @@ export default defineConfig({
     proxy: {
       "/health": "http://localhost:8000",
       "/documents": "http://localhost:8000",
+      "/records": "http://localhost:8000",
+      "/search": "http://localhost:8000",
       "/api": "http://localhost:8000",
     },
   },

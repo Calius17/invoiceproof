@@ -569,3 +569,73 @@ def test_backfill_missing_embeddings_helper(
     # Running backfill again is a no-op
     updated_again = backfill_missing_embeddings(db_session, fake_genai_client, test_settings)
     assert updated_again == 0
+
+
+def test_document_preview_endpoint_pdf_image_and_spreadsheet(
+    api_client: TestClient,
+    db_session: Session,
+    test_settings: Settings,
+    enqueued_jobs: list[tuple[uuid.UUID, uuid.UUID]],
+) -> None:
+    """GET /documents/{id}/preview renders PDF and image/TIFF pages as PNG and rejects spreadsheets."""
+    import io
+
+    from PIL import Image
+
+    # 1. PDF preview
+    pdf_bytes = _make_minimal_pdf_bytes(["INVOICE", "Preview Supplier", "Total: 100.00"])
+    pdf_resp = api_client.post(
+        "/documents",
+        headers=AUTH_HEADERS,
+        files={"file": ("preview_test.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert pdf_resp.status_code == 202
+    pdf_id = pdf_resp.json()["id"]
+
+    # Unauthenticated preview is rejected
+    assert api_client.get(f"/documents/{pdf_id}/preview").status_code == 401
+
+    ok_pdf = api_client.get(f"/documents/{pdf_id}/preview?page=1", headers=AUTH_HEADERS)
+    assert ok_pdf.status_code == 200
+    assert ok_pdf.headers["content-type"] == "image/png"
+    assert ok_pdf.headers["x-content-type-options"] == "nosniff"
+    assert ok_pdf.headers["x-total-pages"] == "1"
+    assert ok_pdf.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    # Out-of-range page returns 404 PAGE_NOT_FOUND
+    bad_page = api_client.get(f"/documents/{pdf_id}/preview?page=2", headers=AUTH_HEADERS)
+    assert bad_page.status_code == 404
+    assert bad_page.json()["error"]["code"] == "PAGE_NOT_FOUND"
+
+    # 2. Multi-frame TIFF preview
+    f1 = Image.new("RGB", (120, 80), color=(240, 240, 240))
+    f2 = Image.new("RGB", (120, 80), color=(200, 220, 240))
+    tiff_buf = io.BytesIO()
+    f1.save(tiff_buf, format="TIFF", save_all=True, append_images=[f2])
+    tiff_resp = api_client.post(
+        "/documents",
+        headers=AUTH_HEADERS,
+        files={"file": ("scan_two_pages.tiff", tiff_buf.getvalue(), "image/tiff")},
+    )
+    assert tiff_resp.status_code == 202
+    tiff_id = tiff_resp.json()["id"]
+
+    ok_tiff = api_client.get(f"/documents/{tiff_id}/preview?page=2", headers=AUTH_HEADERS)
+    assert ok_tiff.status_code == 200
+    assert ok_tiff.headers["content-type"] == "image/png"
+    assert ok_tiff.headers["x-total-pages"] == "2"
+    assert ok_tiff.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    # 3. Spreadsheet returns 400 PREVIEW_NOT_SUPPORTED
+    csv_bytes = b"invoice_number,supplier_name,total,currency\nINV-1,Acme,100.00,USD\n"
+    csv_resp = api_client.post(
+        "/documents",
+        headers=AUTH_HEADERS,
+        files={"file": ("ledger.csv", csv_bytes, "text/csv")},
+    )
+    assert csv_resp.status_code == 202
+    csv_id = csv_resp.json()["id"]
+
+    csv_preview = api_client.get(f"/documents/{csv_id}/preview", headers=AUTH_HEADERS)
+    assert csv_preview.status_code == 400
+    assert csv_preview.json()["error"]["code"] == "PREVIEW_NOT_SUPPORTED"

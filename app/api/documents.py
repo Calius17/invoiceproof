@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from PIL import Image, ImageOps
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -14,6 +16,7 @@ from app.api.deps import EnqueueFn, get_enqueue_fn, invoke_enqueue, require_api_
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import CrossCheck, ProcessingEvent, ProcessingJob, Record, SourceFile
+from app.parsing.pdf import PDFParseError, render_pdf_page_preview_png
 from app.parsing.sniff import UploadValidationError, save_validated_upload
 from app.schemas import (
     CrossCheckResponse,
@@ -591,6 +594,97 @@ def download_document(
         headers={
             "Content-Disposition": f'attachment; filename="{source_file.original_filename}"',
             "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/{document_id}/preview")
+def preview_document_page(
+    document_id: uuid.UUID,
+    page: int = Query(default=1, ge=1, description="1-based page or image frame number."),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Render a single PDF page or image/TIFF frame as PNG for authenticated UI preview."""
+    source_file = db.get(SourceFile, document_id)
+    if source_file is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "NOT_FOUND",
+                "message": f"Document '{document_id}' was not found.",
+            },
+        )
+    if source_file.source_kind == "spreadsheet":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "PREVIEW_NOT_SUPPORTED",
+                "message": "Image preview is only available for PDF and image documents.",
+            },
+        )
+    file_path = Path(source_file.stored_path)
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "FILE_MISSING",
+                "message": "Stored document file is no longer available on disk.",
+            },
+        )
+
+    if source_file.source_kind == "pdf":
+        try:
+            png_bytes, total_pages = render_pdf_page_preview_png(file_path, page, dpi=144)
+        except PDFParseError as exc:
+            status_code = (
+                status.HTTP_404_NOT_FOUND
+                if exc.code == "PAGE_NOT_FOUND"
+                else status.HTTP_422_UNPROCESSABLE_CONTENT
+            )
+            raise HTTPException(
+                status_code=status_code,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
+    else:
+        try:
+            with Image.open(file_path) as img:
+                total_pages = int(getattr(img, "n_frames", 1))
+                if page > total_pages:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail={
+                            "code": "PAGE_NOT_FOUND",
+                            "message": f"Requested frame {page} is out of range (1..{total_pages}).",
+                        },
+                    )
+                if total_pages > 1:
+                    img.seek(page - 1)
+                frame = img.copy()
+                if total_pages == 1:
+                    frame = ImageOps.exif_transpose(frame)
+                if frame.mode not in ("RGB", "RGBA"):
+                    frame = frame.convert("RGB")
+                buf = io.BytesIO()
+                frame.save(buf, format="PNG")
+                png_bytes = buf.getvalue()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": "PREVIEW_FAILED",
+                    "message": f"Unable to render image preview: {exc}",
+                },
+            ) from exc
+
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "X-Total-Pages": str(total_pages),
+            "Cache-Control": "private, max-age=300",
         },
     )
 

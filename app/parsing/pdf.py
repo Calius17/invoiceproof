@@ -62,14 +62,26 @@ def _needs_ocr(digital_text: str, min_digital_chars: int) -> bool:
     return False
 
 
-def _render_single_pdf_page_pil(pdf_path: Path, page_number: int, dpi: int = 200):
+def _render_single_pdf_page_pil(
+    pdf_path: Path,
+    page_number: int,
+    dpi: int = 200,
+    *,
+    grayscale: bool = True,
+):
     """Render one 1-based PDF page via pypdfium2 to a PIL Image, closing C handles immediately."""
     scale = dpi / 72.0
     doc = pdfium.PdfDocument(str(pdf_path))
     try:
+        total_pages = len(doc)
+        if page_number < 1 or page_number > total_pages:
+            raise PDFParseError(
+                "PAGE_NOT_FOUND",
+                f"Requested page {page_number} is out of range (1..{total_pages}).",
+            )
         page = doc[page_number - 1]
         try:
-            bitmap = page.render(scale=scale, grayscale=True)
+            bitmap = page.render(scale=scale, grayscale=grayscale)
             try:
                 return bitmap.to_pil().copy()
             finally:
@@ -80,12 +92,53 @@ def _render_single_pdf_page_pil(pdf_path: Path, page_number: int, dpi: int = 200
         doc.close()
 
 
-def render_pdf_page_png(pdf_path: Path, page_number: int, dpi: int = 200) -> bytes:
-    """Render one 1-based PDF page as PNG bytes for Gemini vision fallback."""
-    pil_img = _render_single_pdf_page_pil(pdf_path, page_number, dpi=dpi)
+def render_pdf_page_png(
+    pdf_path: Path,
+    page_number: int,
+    dpi: int = 200,
+    *,
+    grayscale: bool = True,
+) -> bytes:
+    """Render one 1-based PDF page as PNG bytes for Gemini vision fallback or UI preview."""
+    pil_img = _render_single_pdf_page_pil(pdf_path, page_number, dpi=dpi, grayscale=grayscale)
     buf = io.BytesIO()
     pil_img.save(buf, format="PNG")
     return buf.getvalue()
+
+
+def render_pdf_page_preview_png(
+    pdf_path: Path,
+    page_number: int,
+    dpi: int = 144,
+) -> tuple[bytes, int]:
+    """Render one 1-based PDF page as color PNG bytes and return (png_bytes, total_pages)."""
+    scale = dpi / 72.0
+    try:
+        doc = pdfium.PdfDocument(str(pdf_path))
+    except Exception as exc:
+        raise PDFParseError("CORRUPT_FILE", f"Unable to open PDF for preview: {exc}") from exc
+    try:
+        total_pages = len(doc)
+        if total_pages == 0 or page_number < 1 or page_number > total_pages:
+            raise PDFParseError(
+                "PAGE_NOT_FOUND",
+                f"Requested page {page_number} is out of range (1..{total_pages}).",
+            )
+        page = doc[page_number - 1]
+        try:
+            bitmap = page.render(scale=scale, grayscale=False)
+            try:
+                pil_img = bitmap.to_pil().copy()
+            finally:
+                bitmap.close()
+        finally:
+            page.close()
+    finally:
+        doc.close()
+
+    buf = io.BytesIO()
+    pil_img.save(buf, format="PNG")
+    return buf.getvalue(), total_pages
 
 
 def extract_pdf_pages(

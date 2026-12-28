@@ -36,6 +36,7 @@ def create_app() -> FastAPI:
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Total-Pages"],
     )
 
     @app.exception_handler(UploadValidationError)
