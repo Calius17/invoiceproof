@@ -103,3 +103,14 @@ Text: {raw_text[:2500]}
 ```
 
 Tabular Excel/CSV ledger rows use deterministic column mapping and make **0** extraction LLM calls (only batched embedding calls).
+
+---
+
+## Selected development prompts (drafted with Claude)
+
+These are condensed summaries, not the full prompts.
+
+- **Planning:** map every requirement to a module and a way to verify it, design schema and API, and be blunt about what will not fit.
+- **Validation:** pure, table-tested rules and PDF/spreadsheet cross-checks; serious issues need review.
+- **Review:** act as a strict senior reviewer; find missing requirements, bugs, security holes and unsupported claims; do not edit yet.
+- **Hardening:** verify each finding first, skip any that is not real, and add a test per fix.

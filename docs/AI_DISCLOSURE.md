@@ -10,7 +10,7 @@ During development of `invoiceproof`, AI coding assistants were used as pair-pro
 
 | Tool | What It Was Used For |
 |---|---|
-| **Claude (claude.ai)** | Planning the roadmap, drafting and revising the build prompts, generating the sample documents and `scripts/make_samples.py`, and troubleshooting. |
+| **Claude (claude.ai)** | Planning the roadmap, drafting and revising the task prompts (run by the project author), generating the sample documents and `scripts/make_samples.py`, and troubleshooting. |
 | **Google Antigravity (Gemini 4 Neon, Carbon, and Helium)** | Design, code, tests, evaluation, and documentation. |
 | **Claude Opus 5.5 (in Antigravity)** | Part of the code review, completed with Gemini 4 Carbon. |
 | **Gemini API (`google-genai`)** | Used inside the application at runtime for extraction and embeddings. |
